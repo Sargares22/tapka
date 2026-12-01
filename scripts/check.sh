@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")/.."
 
 cargo test
-node --test scripts/check-page.mjs
+node --test scripts/check-settings.mjs
 
 # Every file the notes for agents name is there
 for path in $(grep -oh '`[A-Za-z0-9_./-]*\.[a-z]*`' AGENTS.md docs/*.md | tr -d '`' | sort -u); do

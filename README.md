@@ -130,7 +130,7 @@ reset2: 2026-10-26T11:00
 Week: 30 %
 ```
 
-The meters show all at once while the capsule has room for them; the keys take the rest and scroll. The thin line between keys and meters moves the border: drag it down and the keys get more room while the meters scroll; drag it up and the meters grow until all of them show, after which the capsule simply gets shorter.
+The meters show all at once while the capsule has room for them; the keys take the rest and scroll. The thin line between keys and meters moves the border and leaves the capsule's length as it is: drag it down and the keys get more room while the meters scroll; drag it up and one more meter shows at a time, up to all of them, as long as one key still fits.
 
 Where a meter gets its number:
 
@@ -220,7 +220,7 @@ You need Rust with the MSVC toolchain and Node.js.
 
 ```
 cargo test
-node --test scripts/check-page.mjs
+node --test scripts/check-settings.mjs
 npx @tauri-apps/cli@2 build --target aarch64-pc-windows-msvc --no-bundle
 ```
 

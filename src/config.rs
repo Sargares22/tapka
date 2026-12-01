@@ -495,9 +495,9 @@ pub fn with_moved(text: &str, key: &str, from: usize, to: usize) -> Option<Strin
     Some(to_text(&v))
 }
 
-/// What the page knows of the entry at `at` of the list `key` in the settings text, counted as
+/// What was drawn of the entry at `at` of the list `key` in the settings text, counted as
 /// `with_moved` counts: its name, and for a meter its program, none for a meter of a file or a limit. A move
-/// goes by places, and the file may have changed since the page drew them.
+/// goes by places, and the file may have changed since they were drawn.
 pub fn entry_at(text: &str, key: &str, at: usize) -> Option<(String, Option<String>)> {
     let (s, _) = parse(text).ok()?;
     if key == "meters" {
@@ -888,8 +888,8 @@ mod tests {
         let text = file(&["a", "broken", "b"]);
         assert_eq!(with_moved(&text, "meters", 0, 1).unwrap(), file(&["broken", "b", "a"]));
         assert!(with_moved(&text, "meters", 0, 2).is_none());
-        // The entry at a place, as the page knows it, counted the same way: a meter added in front
-        // since the page drew the list is not the one it carried
+        // The entry at a place, as it was drawn, counted the same way: a meter added in front
+        // since the list was drawn is not the one that was carried
         assert_eq!(entry_at(&text, "meters", 1), Some(("b".into(), None)));
         let program = to_text(&json!({ "meters": [{ "name": "x", "program": "C:\\x.exe" }, { "name": "a", "file": "D:\\a.txt" }], "items": [{ "name": "k", "action": "open", "target": "x" }] }));
         assert_eq!(entry_at(&program, "meters", 0), Some(("x".into(), Some("C:\\x.exe".into()))));

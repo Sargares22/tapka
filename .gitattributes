@@ -1,0 +1,2 @@
+# The record is compared byte by byte
+tests/golden/** -text

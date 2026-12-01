@@ -1,13 +1,14 @@
 ---
 name: tapka-preview
-description: Start Tapka on a throwaway data folder and take pictures of its pages, to see a change working. Use after any change to the capsule, the settings window, or Win32 behaviour.
+description: Start Tapka on a throwaway data folder and take pictures of the capsule and the settings window, to see a change working. Use after any change to the capsule, the settings window, or Win32 behaviour.
 ---
 
 Two tools, for two kinds of looking.
 
-**Pictures of the pages, no Windows calls.** `node scripts/shot.mjs` renders `ui/index.html`
-and `ui/settings.html` with sample data in both themes into `target/shots`. Open the PNGs and
-look: layout, texts, icons, themes.
+**Pictures, no Windows windows.** `cargo run --example stand -- --shots <folder>` draws the
+capsule in the recorded scenes. `node scripts/shot.mjs` renders the settings and welcome windows
+(`ui/settings.html`) with sample data in both themes into `target/shots`. Open the PNGs and look:
+layout, texts, icons, themes.
 
 **The real thing.** `sh scripts/preview.sh` builds the release exe and starts it with
 `TAPKA_DATA_DIR` pointing at an empty temporary folder, so it is a first run and the user's

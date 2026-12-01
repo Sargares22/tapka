@@ -1,5 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <rect width="256" height="256" rx="56" fill="#364157"/>
-  <rect x="7" y="7" width="242" height="242" rx="49" fill="none" stroke="#8ab4ff" stroke-width="14"/>
-  <path d="M62 70 H194 V98 H143 V190 H113 V98 H62 Z" fill="#ffffff" stroke="#ffffff" stroke-width="8" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#161a23"/>
+      <stop offset="100%" stop-color="#0c0e14"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9ec5ff" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.10"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="66%" r="45%">
+      <stop offset="0%" stop-color="#4c8eff" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#4c8eff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#eef3fb"/>
+    </linearGradient>
+    <linearGradient id="stem" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#82b7ff"/>
+      <stop offset="100%" stop-color="#3478f6"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="58" fill="url(#bg)"/>
+  <rect width="256" height="256" rx="58" fill="url(#glow)"/>
+  <rect x="46" y="54" width="164" height="42" rx="16" fill="url(#bar)"/>
+  <rect x="104" y="107" width="48" height="95" rx="16" fill="url(#stem)"/>
+  <rect x="2" y="2" width="252" height="252" rx="56" fill="none" stroke="url(#rim)" stroke-width="4"/>
 </svg>

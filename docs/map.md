@@ -1,23 +1,28 @@
 # Where things live
 
-Tapka is one binary, two pages and one settings file. Rust + Tauri 2 + WebView2.
+Tapka is one binary, one settings file, a native window for the capsule and one web page for the
+settings. Rust + Tauri 2; WebView2 runs only while the settings or the welcome window is open.
 
 ## Words
 
-- **Capsule** — the panel on the screen: a borderless window at a screen edge that never takes
-  focus. One web page is drawn in it.
-- **Pill** — the dark strip with the keys, drawn by the page inside the capsule's window. The
-  window is larger than the pill; what is not the pill is cut away (the *region*).
+- **Record** — `tests/golden`: what the capsule did while it was a web page, step by step, and the
+  pictures of it. Code comments say *the page* for that web page where they keep its ways.
+- **Capsule** — the panel on the screen: a borderless layered window at a screen edge that never
+  takes focus, drawn by `src/capsule` itself.
+- **Core**, **host** — the core (`src/capsule/core.rs`) knows what the capsule shows and what its
+  presses do, and nothing of Windows; the host (`src/host.rs`) is the one thread that places and
+  shows the window and does what the core asks for. The **view** is what the core draws from.
+- **Pill** — the dark strip with the keys inside the capsule's window. The window is larger than
+  the pill; where the drawing leaves it clear, presses reach what is behind.
 - **Key**, **item** — one button of the pill; an item is its entry in the settings file.
 - **Foot** — the end of the pill after the keys. At rest it shows the plus; a tap puts the
   **signs** there for a few seconds: the gear (settings), the arrow (fold) and the **end grip**,
   the handle's strip and bar again as the last part of the pill, which stretches the capsule by whole
   key cells (`length`).
-- **Handle** — the bar at the head of the pill. Over it lies the **handle window**: a separate
-  invisible native window that Windows drags like a title bar. Moving the capsule this way is a
-  **carry**; the **slot** is the outline that shows where it will land.
-- **Folded** — the capsule shrunk to one key at the edge. The handle window then lies over
-  that key.
+- **Handle** — the bar at the head of the pill. A press on it that moves takes the window along:
+  a **carry**; the **slot** is the outline that shows where it will land.
+- **Folded** — the capsule shrunk to one key at the edge. That key is carried by a press that
+  moves and unfolds on one that does not.
 - **Hidden** — the capsule is not on the screen. `wanted` is what the person asked for (the
   tray, or the rule *only without a keyboard*, `tablet_only`); a **snapshot** (Win+Shift+S)
   hides it for a moment whatever `wanted` says.
@@ -65,12 +70,12 @@ Tapka is one binary, two pages and one settings file. Rust + Tauri 2 + WebView2.
 
 | File | What lives there |
 |---|---|
-| `src/main.rs` | App state, Tauri commands, tray, the watcher threads, updater |
+| `src/main.rs` | App state, the settings window's commands, what the host calls for a press, the settings and welcome windows, tray, the watcher threads, updater |
 | `src/config.rs` | The settings file: parsing, writing, ready-made Windows actions (`PRESETS`), ready sets (`BUNDLES`), key sets in files |
 | `src/actions.rs` | Pure logic: a tap becomes a list of steps; which items show; the held keys; whose hide a snapshot ends. Tested without Windows |
-| `src/win.rs` | Win32: keys, windows, rights, visibility, regions, the desktop scan, the running processes of a file name |
-| `src/grab.rs` | The handle window and the slot; tells a tap on the folded key from a carry |
-| `src/layout.rs` | Capsule geometry, pure: where the window, the pill, the folded key and the handle go |
+| `src/win.rs` | Win32: keys, windows, rights, the desktop scan, the running processes of a file name |
+| `src/host.rs` | The host of the capsule: one thread that does what it asks for, places and shows its window; the view, the window's place and the carry's landing, pure |
+| `src/layout.rs` | Capsule geometry, pure: where the window, the pill and the folded key go |
 | `src/limits.rs` | The meters of AI limits: Claude Code's and Codex's sign-ins, the questions to Anthropic and OpenAI, the token renewal, Codex's log of its last run, what each service last told (`limits::read`) |
 | `src/agy.rs` | Antigravity's quota: its command run hidden in a pseudo console inside a job that ends with all it started, the report read into a lane per group of models and window |
 | `src/meters.rs` | Where a docked window draws itself (`Reader::drawn`); the meters: a program's progress through UI Automation (its taskbar button, its windows' progress bars) or its window title, the number in a file; the rims of keys whose program shows taskbar progress |
@@ -81,13 +86,32 @@ Tapka is one binary, two pages and one settings file. Rust + Tauri 2 + WebView2.
 | `src/apps.rs`, `src/shellicon.rs` | Installed and pinned programs and their icons; what the card of programs offers |
 | `src/autostart.rs`, `src/glyphs.rs` | Start with Windows (the registry); built-in icons |
 | `src/stories.rs` | Tests named after user stories |
-| `ui/index.html` | The capsule page |
+| `src/capsule/mod.rs`, `src/capsule/core.rs` | The capsule's core: what it shows and does about what happens, pure |
+| `src/capsule/press.rs` | The core's presses on the keys: tap, long press, scroll by a finger, a key carried to another place, a key hidden by a fading end |
+| `src/capsule/grip.rs` | The core's end grip: its drag a cell at a time, the length saved on the release |
+| `src/capsule/label.rs` | The core's label: what it says, where it stands, how it is drawn |
+| `src/capsule/meters.rs` | The core's meters: their values by generation, a press, a carry and a sign-in from a meter, the line between keys and meters pulled |
+| `src/capsule/tasks.rs` | The core's tasks: a press on one, the bar moved on between the writes of its file |
+| `src/capsule/motion.rs` | The core's motions: dips, the lift of a carry, keys stepping aside and arriving, a smooth scroll to a key, a running bar |
+| `src/capsule/place.rs` | The core's geometry: the parts of the pill, what is at a point, scrolling, fades, how the keys and meters share the room |
+| `src/capsule/ops.rs` | The core's picture: the list of what is drawn, with the page's colours and styles |
+| `src/capsule/view.rs` | The core's contract: the view, the events that reach it, the effects it asks for |
+| `src/capsule/paint.rs` | The core's contract: the list of what is drawn, the parts, the styles of text |
+| `src/capsule/pictures.rs` | The pictures on the keys: the dots of a data address, how a picture reads on its key, pure |
+| `src/capsule/draw.rs` | The list of what is drawn, put on a surface through Direct2D and DirectWrite, and the sizes of texts; reads `Op` and nothing else |
+| `src/capsule/window.rs` | The capsule's window and the outline of where it lands, on a thread of their own with the core and the drawing: input, carrying, size, scale, frames; talks to the rest by a channel alone |
+| `src/capsule/sound.rs` | The click of a key: the bytes of a WAV worked out once, played by Windows from memory |
+| `examples/stand.rs` | The stand: the recorded scenes played and drawn without a window, sizes of texts, time of a frame, memory |
+| `examples/stand_parts/live.rs`, `examples/stand_parts/probe.rs` | The stand's real window with a host that answers it, and the probe with an injected finger and pen |
+| `tests/golden.rs` | Holds `src/capsule` to the record |
+| `tests/capsule.rs` | What holds of `src/capsule` and the record does not show: no press stays stuck, every wait ends, nothing sent breaks it |
+| `tests/golden/` | The record: sequences of events with what came of them, made-up ones too, scenes and their pictures, pictures on keys, sizes of texts |
 | `ui/settings.html` | The settings window, and opened as `settings.html#welcome` the welcome window; all its texts are in the `T` dictionary (ru, en) |
 | `glyphs/` | The built-in icons, one SVG each; what each is for is in `glyphs/NOTICE.md` |
-| `Cargo.toml`, `tauri.conf.json` | Dependencies; the windows, the bundle and the updater |
-| `capabilities/default.json` | What the pages are allowed to call |
+| `Cargo.toml`, `tauri.conf.json` | Dependencies; the bundle and the updater |
+| `capabilities/default.json` | What the settings and welcome windows are allowed to call |
 | `installer/hooks.nsh` | The installer's own steps: autostart is cleared on uninstall |
-| `scripts/` | Checks, the checklist, preview, pictures of the pages, a look at the panel's windows, icons, the release build, the sync of the public copy |
+| `scripts/` | Checks, the checklist, preview, the comparison of the stand's pictures with the record's (`scripts/shots-diff.py`), pictures of the settings window, a look at the panel's windows, icons, the release build, the sync of the public copy |
 
 The settings file is JSON, settings.json, in the panel's data folder
 (`%APPDATA%\sargares22.tapka`, or the folder named by `TAPKA_DATA_DIR`). The log, panel.log,
@@ -95,15 +119,26 @@ is beside it.
 
 # What leads to what
 
-**A tap on a key.** The capsule page (`ui/index.html`) decides what the press was. An ordinary
-key calls the command `tap` with the item's place in the settings file. The plus opens the
-signs (`foot`), the arrow calls `fold`; the gear calls `tap` with no place, which opens the
-settings window. `tap` in `src/main.rs` turns the item into steps with `src/actions.rs` and
-runs them (`run_steps`, `run_step`) through `src/win.rs`. A step that failed goes to the log,
-the steps after it still run, and the page gets the event `failed` and shows the label.
+**The capsule and the program.** `host::start` makes the capsule's window
+(`window::Capsule::start`) and one thread that answers it. The window thread turns input into
+`view::Event`s for the core and hands what the core asks for (`view::Effect`) to the host; the
+rest of the program talks to the host with `host::job` (what places or shows the window, or must
+come in order with that) and to the capsule with `host::tell`. For `Effect::Ask` the host takes
+`capsule_view` in `src/main.rs` (`host::view`), answers `Event::View`, and, unfolded, writes the
+log line `capsule: на капсуле: <keys> | индикаторы: <meters>` when it differs from the last one
+(`host::on_capsule`).
+
+**A tap on a key.** The core decides what the press was. An ordinary key asks `Effect::Tap` with
+the item's place in the settings file. The plus opens the signs (`Effect::Foot`), the arrow asks
+`Effect::Fold`; the gear asks `Effect::Tap` with no place, which opens the settings window. `tap`
+in `src/main.rs` turns the item into steps with `src/actions.rs` and runs them (`run_steps`,
+`run_step`) through `src/win.rs`. A step that failed goes to the log, the steps after it still
+run, and the capsule gets `Event::Failed` and shows the label. `Effect::Click` plays the click of
+a key (`src/capsule/sound.rs`).
 
 **The settings file.** `src/config.rs` reads it. `watch_settings` in `src/main.rs` re-reads it
-within a second of a change and tells the pages (`reload`). What the panel changes while it
+within a second of a change and has the capsule and the settings window draw again (`redraw`:
+`Event::Reload` after a placing, and the event `reload`). What the panel changes while it
 runs goes through `change_settings`, which changes the file as it is on the disk then and keeps
 the version it replaces as settings.json.bak in the same step (`config::change_file`, `ReplaceFileW`), and
 starts over from the file when an editor saved it meanwhile; the first file of a first
@@ -112,27 +147,31 @@ reads with `get_settings` and writes with `save_items` and `set_pref`.
 
 **The program in front.** Every half second, while the capsule is shown and not being carried,
 `follow_front` asks `win::front_program` which program is active. When the set of items for it
-changes (`actions::shown_items`), the page gets the event `set` and then asks for the keys
-with `get_view`. Held keys are let go when the program changes. The same loop works out the
-marks of running programs separately (`marks`).
+changes (`actions::shown_items`), the window is placed and the capsule gets `Event::Set`, then
+asks for the view. Held keys are let go when the program changes, and `Event::Held` says which
+keys are held. The same loop works out the
+marks of running programs separately (`item_marks`, told as `Event::Marks`).
 
-**Where the capsule is.** `src/layout.rs` computes; `place_capsule` in `src/main.rs` moves and
-sizes the window, cuts it with `apply_region`, and puts the handle window of `src/grab.rs`
-over the handle, or over the folded key. A carry ends in `carry_end`, which writes the edge
-and the place to the settings file: `top` for the capsule, `folded_at` for the folded key.
+**Where the capsule is.** `src/layout.rs` computes; the host places and sizes the capsule's
+window on the primary monitor's work area (`host::spot`, `window::primary_screen`). A message
+of Windows about the screen, the scale, the work area or the theme comes to the host as
+`Out::Surroundings`, which draws again when any of them changed and logs `screen:` for a new work
+area or scale. With each placing the window gets what a carry goes by (`host::Carry`: where the
+window may be, where it would dock, the slot); its thread carries it itself and tells the host the
+beginning and the end (`Out::CarryBegan`, `Out::Carried`). The end calls `carry_end`, which writes
+the edge and the place to the settings file: `top` for the capsule, `folded_at` for the folded key.
 The capsule may be as long as its keys, up to four, and all its meters, or `length` cells for the keys
 and the meters together (`layout::room_for`), and is never longer than its keys and meters need (`layout::room`).
 Where the divider stands does not change the length: `layout::parts` shares that room, the meters a
 whole number of meters, one or more and no more than all of them, the keys the rest, a key's cell or more. While the signs are open the window is as long as the most cells from the
-pill's start that `layout::reach` gives (`stretched`), its region the whole strip. A press on the
-end grip calls `resize` (`start`). The page draws the pill as long as `reach` of `get_view` says for
-the cells the pointer is at, from its own pointer events or, for the mouse, the cursor Rust reports
-(`hover`), and tells each step (`resize`, `step`, for the log); the window and its region stay as
-they are until the release. The release calls `set_length`, which writes
-`length`, and `top` too when the pill stood pulled back from the end of the work area; a release
-without a move, or a press taken away, calls `resize` (`end`, with why). A change of what the drag
-was worked out for ends it: Rust logs it and sends `stretch`. The log says
-`length: drag start` with the pointer, `step`, `cancelled` and `saved`.
+pill's start that `layout::reach` gives (`host::Stretch`). A press on the end grip asks
+`Effect::Resize` (`Start`). The core draws the pill as long as the view's `reach` says for the
+cells the pointer is at and tells each step (`Step`, for the log); the window stays as it is until
+the release. The release asks `Effect::SetLength`, and `set_length` writes `length`, and `top` too
+when the pill stood pulled back from the end of the work area; a release without a move, or a
+press taken away, asks `Resize` (`End`, with why). A change of what the drag was worked out for
+ends it: the host logs it and tells `Event::Stretch`. The log says `length: drag start` with the
+pointer, `step`, `cancelled` and `saved`.
 
 **Shown, hidden, folded.** Three separate things. `set_capsule_visible` changes what is asked
 for (`wanted`). A snapshot hides and shows the window by itself and leaves `wanted` alone
@@ -164,28 +203,30 @@ week as the outer ring, rows named by the windows' lengths, both resets, the rea
 the problem, that it comes from Codex's log as a line only once stale, and the time it was read as
 `updated`, which `meters::dated` turns grey after 12 minutes. With no reading yet it gives a
 `Reading` without a percent whose problem is why the read failed, which the label shows under *no
-data*; before any read, none. The label of a meter is built by `showCard` in `ui/index.html`: a
+data*; before any read, none. The label of a meter is built by `show_meter_card` in
+`src/capsule/label.rs`: a
 grid of rows (name, percent, reset), the plain lines, the problem under a thin line. A file is read each round whether it
-changed or not, so the words about time change every minute and go to the page as any change. A changed value goes to the page as the event `meters`, with the generation
-of the list it is for. The page draws the meters under the keys and the rings on the keys of the
+changed or not, so the words about time change every minute and go to the capsule as any change. A changed value goes to the capsule as `Event::Meters`, with the generation
+of the list it is for and `readings`, the count of changes of the values. The capsule draws the meters under the keys and the rings on the keys of the
 same program (`meters::same_program`). The programs' thread reads the taskbar once a round
 (`Reader::taskbar`), for those meters and for the rims: whenever an `open` item names an exe or an
 app, with or without meters, while the capsule is open. `meters::rims` gives the items without a
 meter whose program's button has progress (matched as a meter's program, with the id the Start
 menu knows the exe gives its windows, `start_menu_ids`), kept in `rims` by target; a change of them, or
-of the list of items, goes to the page as the event `rims`: the age of the items (`items_age`) and
-`[place, percent]` per item. `get_view` gives each item its `rim` and the page the `age` of the
-list it draws; the page drops an event of another age. The programs' own windows are never asked for a rim. Letting the divider go after a move calls
-`set_divider`, which writes `divider`; the window does not change; a tap on a meter of a program calls `open_meter` with the meter's place, name and
-program, which does what a tap on a key of the program does: it opens the program, brings it
-forward, or folds it away when it is in front. A meter held and carried to another place calls
-`move_meter` with the two places in the settings' list of meters and the meter's name and program
-(`config::with_moved`, as `move_item` for the keys, which sends the key's name); the reload keeps the values read so far with their meters
+of the list of items, goes to the capsule as `Event::Rims`: the age of the items (`items_age`) and
+the place and percent per item. The view gives each item its `rim` and the `age` of its
+list; the capsule drops an event of another age. The programs' own windows are never asked for a rim. Letting the divider go after a move asks
+`Effect::SetDivider`, and `set_divider` writes `divider`; the window does not change. A tap on a meter of a program asks `Effect::OpenMeter` with the meter's place, name and
+program, and `open_meter` does what a tap on a key of the program does: it opens the program, brings it
+forward, or folds it away when it is in front. A meter held and carried to another place asks
+`Effect::MoveMeter` with the two places in the settings' list of meters and the meter's name and program
+(`move_meter`, `config::with_moved`; `Effect::MoveItem` and `move_item` for the keys, with the key's name); the reload keeps the values read so far with their meters
 (`meters::Values::renew`). The settings window writes the list with `save_meters`, and a meter
 carried there by its dots (`reorderable` in `ui/settings.html`, the same as for the items) goes
 by `move_meter` too, by places among the meters the panel uses.
 A meter of an AI limit whose sign-in is what is wrong (`sign_in` of its `Reading`) starts the
-sign-in on a tap: `limit_sign_in` with its service, which runs `limits::sign_in`: the program's
+sign-in on a tap: `Effect::SignIn` with its service, and on a thread of its own `limit_sign_in`
+runs `limits::sign_in` (what it came to returns as `Event::SignIn`): the program's
 own sign-in (`claude auth login`, `codex login`, or `agy`, which signs in as it starts) in a
 console window of its own, out of any job so it outlives the call, and has the service asked
 every few seconds for three minutes (`HURRY` in `src/limits.rs`, 30 s for Antigravity). The
@@ -201,14 +242,15 @@ reads the states with the settings, when it comes to the front, every two second
 **The tasks.** `watch_tasks` in `src/main.rs`, on a thread of its own, reads the tasks folder twice a
 second while the capsule is open (`tasks::scan`; a file is read again only when its time or size
 changed), works out what shows at that moment (`tasks::shown`) and how many cells it takes
-(`layout::task_cells`), both kept in `tasks` of the state. A changed list goes to the page as the event
-`tasks`, each second while a task shows its time of work. The page paints the same number of cells where
-they stand (`paintTasks`), with the words of an open label. The page keeps the last percents of
-each task by its `id`, timed by `written` (`track`), and moves its bar on between the writes
-(`glideOn`, `glideAt`) four times a second while it moves. Another number first sizes the window
-(`place_capsule`, `layout::tasks_length` through `layout::pill_length`), then the event; the page
-then asks `get_view`, which gives the tasks and the pill's length. Such a change waits while the
-capsule is carried or its length dragged. A press on a task shows its label and does nothing else.
+(`layout::task_cells`), both kept in `tasks` of the state. A changed list goes to the capsule as
+`Event::Tasks`, each second while a task shows its time of work. The core takes the same number of
+cells where they stand (`tasks_told` in `src/capsule/tasks.rs`), with the words of an open label;
+it keeps the last percents of each task by its `id`, timed by `written` (`track_tasks`), and
+moves its bar on between the writes (`glide_on`) while it moves. Another number first sizes the
+window (`Job::Place`, `layout::tasks_length` through `layout::pill_length`), then the event; the
+core then asks for the view, which gives the tasks and the pill's length. Such a change waits
+while the capsule is carried or its length dragged. A press on a task shows its label and does
+nothing else.
 
 **The settings window's pages.** Keys, Indicators (the meters), Nearby panels (the docked panels),
 Look, General, About, each a `section` of `ui/settings.html`; the UI words changed, the names in
@@ -249,7 +291,7 @@ the old folder (`repair::same_install`) is `Same`: all such are written in one c
 (`write_paths`: `change_settings`, `repair::with_paths`), logged, and each adds a line for the
 settings window (`repair::Notices`, in memory). One anywhere else is `Elsewhere`; none or several are
 what they say: these go into `lost` (`repair::Lost`, with the one other place) and are logged once. A
-changed `lost` is told with `reload`: `get_view` marks the item `lost` and the page draws its key grey
+changed `lost` draws again (`redraw`): the view marks the item `lost` and the capsule draws its key grey
 with the words of `View::lost` in its label; `get_settings` marks the item with `lost` and `found` and
 gives the docked entry the state `missing`. A tap on a grey key (`tap`) first looks whether the exe
 is back (`Lost::back`); if so the key is drawn again and the tap opens it, else it puts the item's
@@ -267,7 +309,8 @@ showed (`repair::Notices::opened`).
 four ready actions, Undo, Snip, the on-screen keyboard and File Explorer, with Redo for the
 keyboard when one is attached (`win::tablet_mode` is off) and Hold Shift for File Explorer when the
 screen takes a pen (`win::pen_present`), chosen once (`config::default_ids`); a file that is there
-is never changed. The start that wrote it opens the welcome window (`open_welcome_window`), not the
+is never changed. The start that wrote it opens the welcome window (`Job::Welcome`,
+`open_welcome_window`, once the capsule has its place), not the
 settings window: the settings page as `settings.html#welcome`, without a frame or a taskbar button,
 always on top, beside the pill on the side away from the edge and whole on the screen
 (`layout::beside`, `welcome_place`). Each time its card is drawn the page measures it and calls
@@ -284,25 +327,28 @@ through `apps::first_card` (without the panel, Windows' own programs that have a
 services such as uninstallers, updaters, setups, helpers, crash reporters and the Store
 (`apps::service`, by file name and arguments), programs the items already open, repeats; eight at
 most); the page asks `icon_of` for each. *Add* appends the ticked ones as `open` items through
-`save_items`, without those the list holds by then, with `added`, how many it appended; Rust then
-sends the capsule their places and the words of the tip as the event `added`, and the capsule
-scrolls its list until the last of them is in view and brings them in softly, whichever comes
-first, the event or the drawing that has them; once they stand in view it shows the tip. The card
+`save_items`, without those the list holds by then, with `added`, how many it appended;
+`save_items` then sends the capsule their places and the words of the tip as `Event::Added`, and
+the capsule scrolls its list until the last of them is in view and brings them in softly, whichever
+comes first, the event or the drawing that has them; once they stand in view it shows the tip. The card
 closes only once the save is done; a save that failed keeps the card and says why. With nothing
 found the card says so and offers only *Close*.
 
 # Commands and events
 
-Every command a page can call and every event Rust sends is named here; the checklist fails
-when one is missing.
+Every command the settings window can call and every event Rust sends to it is named here; the
+checklist fails when one is missing. The capsule calls no command: its contract with the host is
+`view::Effect` and `view::Event` in `src/capsule/view.rs`.
 
-**Commands of the capsule page:** `get_view` (everything it draws), `tap`, `foot` (the signs
-open or close, so the window is sized), `fold`, `unfold`, `card` (the label opens or closes,
-so the region includes it), `move_item` (a key was carried to another place in the list),
-`move_meter` (a meter was carried to another place among the meters),
-`open_meter` (a tap on a meter of a program, with the meter's name and program), `limit_sign_in` (a tap on a meter of an AI limit that needs a sign-in), `set_divider` (the
-divider was let go after a move: its place goes into the settings file), `resize` (the end grip is pressed, moved a cell, or let go without a move; nothing is saved),
-`set_length` (the end grip was let go: the cells go into the settings file).
+**What the capsule asks for** (`Effect`): `Ask` (the view), `Tap`, `Foot` (the signs open or
+close, so the window is sized), `Fold`, `Unfold`, `MoveItem`, `MoveMeter`, `OpenMeter`, `SignIn`,
+`SetDivider`, `Resize` (the end grip is pressed, moved a cell, or let go without a move; nothing is
+saved), `SetLength`, `Click`.
+
+**What the program tells the capsule** (`Event`, besides input, size and time): `View` (the answer
+to `Ask`), `Set` (the items for the program in front changed), `Reload` (draw anew), `Stretch` (a
+drag of the end grip ended without a save), `Failed`, `Marks`, `Held`, `Rims`, `Meters`, `Tasks`,
+`Added`, `Saved` (what a command came to), `SignIn`.
 
 **Commands of the settings window** (the welcome window is the same page): `get_settings`, `set_pref`, `save_items`, `save_meters`, `move_meter` (a meter carried by its dots), `limit_status` (where each AI service stands), `limit_sign_in` (*Connect* in a meter's card or after choosing a service), `limit_check` (*Check again*), `limit_install` (*Install*),
 `dock_candidates` (the panels at the capsule's edge now, each window apart), `save_docked` (with
@@ -311,18 +357,8 @@ the windows ticked), `use_path` (*Use it* on the card of a grey key), `installed
 `check_update`, `install_update`, `open_settings_file`, `open_log_folder`, `open_github`,
 `quit`.
 
-**Events to the pages:** `reload` (the settings changed, or a docked panel was let be), `set` (the items for the program in
-front changed), `marks` (which programs run), `held` (which keys are held), `hover` (the
-cursor over the capsule, which a window without focus is not told), `carry` (Windows began to
-carry the capsule), `click` (a tap the page did not see, on the folded key: for the sound),
-`failed` (a step did not work: `at`, `title`, `why`), `section` (which part of the settings
-window to show), `rims` (the age of the items, and the items without a meter whose program shows
-taskbar progress, with the percent), `added` (`at`, the places of the keys the card of programs
-just added, which the capsule brings into view, and `tip`, the words it then says beside them),
-`tasks` (`cells`, and `tasks`, each with `id`, `name`, `percent`, `status`, `rate`, `written`, `stale`, `ago` and `elapsed`),
-`meters` (the generation of the list, `readings`, the count of changes of the values, and, for
-each meter, `value`, `outer`, `hint`, `rows`, `when`, `ago`, `problem` and `stale`, or null where nothing was found; `value` is null too for an AI limit never read, whose `problem` says why), `stretch` (a drag of the end grip ended without a save:
-what changed).
+**Events to the settings window:** `reload` (the settings changed, or a docked panel was let be), `section`
+(which part of the settings window to show).
 
 # Setup by an agent
 
@@ -332,6 +368,5 @@ The README gives a phrase for a coding agent with the address of `docs/install.t
 names the files of the skill `.agents/skills/tapka-setup/SKILL.md` by the release tag. The skill
 installs Tapka with the person's help, finds their programs
 (`.agents/skills/tapka-setup/scripts/candidates.ps1`), adds keys and meters to the settings file
-after a backup of its own, and checks the result by the log and by reading the capsule through UI
-Automation (`.agents/skills/tapka-setup/scripts/capsule.ps1`). Scripts that feed meters for other
-programs (recipes) live outside this repository.
+after a backup of its own, and checks the result by the log, its line of what is on the capsule
+included. Scripts that feed meters for other programs (recipes) live outside this repository.

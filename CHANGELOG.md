@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.0 (2026-12-01)
+
+- The capsule is drawn by Tapka itself instead of a browser page. One process of about 20 MB after the start, 30 to 37 MB in use, where 1.6.0 took seven processes and about 190 MB. WebView2 runs only while the settings or the welcome window is open. Keys, indicators, tasks, looks and the settings file stay as they were.
+- While *+* is open, a tap beside the capsule goes to the window behind it.
+- A key lights up under the mouse at once, without a fade.
+- The capsule's keys are no longer read out by Narrator or other tools that use UI Automation. An agent that sets Tapka up finds what is on the capsule in its log.
+- SVG icons of your own are drawn by Windows: shapes of any size, but not a style sheet, text or filters inside the file. Use a PNG for those.
+- A new logo.
+
 ## 1.6.0 (2026-11-09)
 
 - A section of tasks: agents and scripts show what they are working on by writing a small file. The section is in the capsule only while a task is there, shows the name, the percent and a bar, and follows the file within a second. Without a percent it shows how long it has run. The section takes at most four cells and never pushes keys or indicators off the screen; the last cell says how many more there are. A task whose file stopped changing turns grey and says how long it has been quiet; an hour later it leaves.

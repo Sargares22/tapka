@@ -3547,7 +3547,7 @@ dependencies = [
 
 [[package]]
 name = "tapka"
-version = "1.6.0"
+version = "2.0.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -3562,6 +3562,7 @@ dependencies = [
  "tauri-plugin-updater",
  "ureq",
  "windows",
+ "windows-numerics",
 ]
 
 [[package]]

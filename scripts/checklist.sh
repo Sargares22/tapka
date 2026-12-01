@@ -9,9 +9,23 @@ fail() { echo "  MISSING  $1"; bad=1; }
 echo "checklist: what a script can check"
 
 # Every source file and page has its line in the table of the map
-for f in src/*.rs ui/*.html; do
+for f in src/*.rs src/capsule/*.rs ui/*.html; do
   grep '^|' docs/map.md | grep -Fq "\`$f\`" || fail "$f is not in the table of docs/map.md"
 done
+
+# The capsule's two parts: the pure one knows nothing of Windows, and of the thin one nobody waits
+# for another thread (the rules are in docs/traps.md)
+for f in src/capsule/*.rs; do
+  case "$f" in
+    */window.rs|*/draw.rs|*/sound.rs) ;;
+    *) grep -nE '\bwindows::|use windows\b' "$f" && fail "$f is of the pure part and names Windows" ;;
+  esac
+done
+grep -nE '\bSendMessage(Timeout)?[AW]?\b' src/capsule/*.rs && fail "src/capsule waits for another thread: it posts, it never sends"
+grep -n 'EnableMouseInPointer' src/*.rs src/capsule/*.rs && fail "EnableMouseInPointer is for the whole process, with the settings window in it"
+# The capsule is no window of Tauri, and its handle is its own thread's alone: the rest posts to it
+grep -nE 'get_webview_window\("capsule"\)' src/*.rs src/capsule/*.rs && fail "the capsule is not a window of Tauri"
+grep -nE '^[[:space:]]*pub\b.*(HWND|hwnd)' src/capsule/window.rs && fail "the capsule's window handle leaves src/capsule/window.rs"
 
 # Every built-in icon is listed with what it is for
 for f in glyphs/*.svg; do
@@ -24,7 +38,7 @@ for name in $(awk '/generate_handler!\[/{f=1} f{print} /\]\)/{if(f)exit}' src/ma
     | sed 's/.*generate_handler!\[//;s/\].*//' | tr ',' ' '); do
   grep -Fq "\`$name\`" docs/map.md || fail "the command $name is not in docs/map.md"
 done
-for name in $(grep -ohE '\.emit(_to)?\([^"]*"[a-z_]+"' src/*.rs | grep -oE '"[a-z_]+"' | tr -d '"' | sort -u); do
+for name in $(grep -ohE '\.emit(_to)?\([^"]*"[a-z_]+"' src/*.rs src/capsule/*.rs | grep -oE '"[a-z_]+"' | tr -d '"' | sort -u); do
   grep -Fq "\`$name\`" docs/map.md || fail "the event $name is not in docs/map.md"
 done
 
@@ -60,7 +74,7 @@ if grep -n -i -E "not (been |yet )?(verified|tested)|untested|unverified|not che
   fail "a published text says what was not checked: that belongs in the chat, not in a release"
 fi
 # ...and names nobody's machine: no home folder of a real user
-if grep -rnE '[A-Za-z]:[\\/]+Users[\\/]+|/home/[a-z]' src ui scripts docs AGENTS.md README.md README.ru.md CHANGELOG.md 2>/dev/null \
+if grep -rnE '[A-Za-z]:[\\/]+Users[\\/]+|/home/[a-z]' src ui tests examples scripts docs AGENTS.md README.md README.ru.md CHANGELOG.md 2>/dev/null \
     | grep -vE 'Users[\\/]+(Public|Default|example|me|<)' | grep -v '^scripts/checklist.sh:'; then
   fail "a home folder on somebody's machine in what is published"
 fi
@@ -83,13 +97,15 @@ if touched '^(src|ui)/'; then
   fi
   ask "What did you see working with your own eyes, and what only in tests? What could you not check here (finger, pen, the real panel)? Leave that to the owner by name."
 fi
-touched '^src/(main|win|grab|layout)\.rs' && ask "A window, a region or the handle changed. Which edges and sizes were looked at on the real panel, and which were not?"
+touched '^src/(main|win|host|layout|capsule/window)\.rs' && ask "A window changed. Which edges and sizes were looked at on the real panel, and which were not?"
 touched '^ui/' && ask "A page changed. Which pictures did you take and look at (node scripts/shot.mjs), in which theme?"
+touched '^src/capsule/' && ask "The capsule changed. Which pictures did you look at (cargo run --example stand -- --shots <folder>), in which theme?"
 if touched '^src/config\.rs'; then
   ask "The settings file. Which test shows that an old file still opens and that fields the panel does not know survive a write?"
   ask "A new ready action, set or settings field: where is it in README.md and in README.ru.md?"
 fi
-touched '^ui/index\.html|^src/main\.rs' && ask "A new text the capsule shows (a label, a failure): where are its ru and its en?"
+touched '^src/(main|host|capsule/[a-z]+)\.rs' && ask "A new text the capsule shows (a label, a failure): where are its ru and its en?"
+touched '^tests/golden/' && ask "The record changed. Which decision to change the capsule made it change? It is never changed to make a case pass."
 touched '^glyphs/' && ask "A new icon: drawn for the project, no one else's mark. On which picture did you look at it on a key?"
 touched '^(Cargo\.toml|tauri\.conf\.json)$' && ask "The version moved. Does CHANGELOG.md say what changes for the user, and nothing about how it was made or checked?"
 [ "$asked" = 0 ] && echo "  nothing to ask for this change"

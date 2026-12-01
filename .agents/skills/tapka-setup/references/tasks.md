@@ -78,4 +78,6 @@ Not `%APPDATA%`: an agent inside a packaged app writes there to a private copy n
 
 ## Checking it
 
-Run `scripts/capsule.ps1`: while the task is there it lists a button with its name, percent and status.
+`panel.log` beside `settings.json` gets `tasks: N in M cells` when the section of tasks changes its
+number of cells, while the capsule is open. A new percent, or one more task in a section already at
+its most cells, writes nothing: then check the file itself, or ask the person.

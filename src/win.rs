@@ -5,10 +5,10 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     MapVirtualKeyW, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY,
     KEYEVENTF_KEYUP, MAPVK_VK_TO_VSC, VIRTUAL_KEY,
 };
-use windows::Win32::UI::Shell::{DefSubclassProc, SHGetKnownFolderPath, SetWindowSubclass, ShellExecuteW, KF_FLAG_DEFAULT};
+use windows::Win32::UI::Shell::{SHGetKnownFolderPath, ShellExecuteW, KF_FLAG_DEFAULT};
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::System::Com::{CoInitializeEx, CoTaskMemFree, CoUninitialize, COINIT};
-use windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE, HWND, LPARAM, LRESULT, POINT, PROPERTYKEY, RECT, WAIT_TIMEOUT, WPARAM};
+use windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE, HWND, LPARAM, PROPERTYKEY, RECT, WAIT_TIMEOUT};
 use windows::Win32::Globalization::GetUserDefaultUILanguage;
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS};
 use windows::Win32::Storage::Packaging::Appx::{GetApplicationUserModelId, GetPackageFamilyName};
@@ -18,14 +18,26 @@ use windows::Win32::System::Threading::{
     PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
 };
 use windows::Win32::Graphics::Gdi::{
-    CombineRgn, CreateRectRgn, DeleteObject, GetMonitorInfoW, GetWindowRgn, GDI_REGION_TYPE, MonitorFromWindow, SetWindowRgn, MONITORINFO, MONITOR_DEFAULTTONEAREST, RGN_OR,
+    CreateRectRgn, DeleteObject, GetMonitorInfoW, GetWindowRgn, GDI_REGION_TYPE, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    BringWindowToTop, EnumChildWindows, EnumWindows, GetClassNameW, GetCursorPos, GetForegroundWindow, InternalGetWindowText, GetSystemMetrics, GetWindow, GetWindowLongPtrW, GetWindowRect,
-    GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, ShowWindowAsync,
-    GWL_EXSTYLE, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOMOVE, WS_EX_APPWINDOW, GW_OWNER, WM_NCACTIVATE, WM_NCPAINT, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SW_MINIMIZE, SW_RESTORE, WS_EX_LAYERED, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-    NID_EXTERNAL_PEN, NID_INTEGRATED_PEN, SM_CONVERTIBLESLATEMODE, SM_DIGITIZER, SW_HIDE, SW_SHOWNOACTIVATE, SW_SHOWNORMAL,
+    BringWindowToTop, EnumChildWindows, EnumWindows, GetClassNameW, GetForegroundWindow, InternalGetWindowText, GetSystemMetrics, GetWindow, GetWindowLongPtrW, GetWindowRect,
+    GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, SetWindowPos, ShowWindowAsync,
+    GWL_EXSTYLE, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOMOVE, GW_OWNER, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SW_MINIMIZE, SW_RESTORE, WS_EX_LAYERED, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    NID_EXTERNAL_PEN, NID_INTEGRATED_PEN, SM_CONVERTIBLESLATEMODE, SM_DIGITIZER, SW_SHOWNORMAL,
 };
+
+/// Windows asks programs to be dark (*Choose your app mode*). Windows without the value is light.
+pub fn system_dark() -> bool {
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
+    let mut light = 1u32;
+    let mut size = std::mem::size_of::<u32>() as u32;
+    let key = windows::core::w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+    unsafe {
+        let _ = RegGetValueW(HKEY_CURRENT_USER, key, windows::core::w!("AppsUseLightTheme"), RRF_RT_REG_DWORD, None, Some(std::ptr::from_mut(&mut light).cast()), Some(&mut size));
+    }
+    light == 0
+}
 
 /// Windows speaks Russian to this user: its display language is Russian.
 pub fn system_is_russian() -> bool {
@@ -90,14 +102,6 @@ fn all_taken(sent: usize, events: usize) -> Result<(), String> {
         Err(format!("SendInput accepted {sent} of {events} events"))
     }
 }
-/// Hides or shows a window without activating it. `hwnd` is the raw handle.
-pub fn set_visible(hwnd: isize, visible: bool) {
-    let cmd = if visible { SW_SHOWNOACTIVATE } else { SW_HIDE };
-    unsafe {
-        let _ = ShowWindowAsync(HWND(hwnd as _), cmd);
-    }
-}
-
 /// Tablet mode: the keyboard is detached or folded back. Windows reports 0 in slate mode.
 pub fn tablet_mode() -> bool {
     unsafe { GetSystemMetrics(SM_CONVERTIBLESLATEMODE) == 0 }
@@ -108,18 +112,6 @@ pub fn pen_present() -> bool {
     let digitizer = unsafe { GetSystemMetrics(SM_DIGITIZER) } as u32;
     digitizer & (NID_INTEGRATED_PEN | NID_EXTERNAL_PEN) != 0
 }
-pub fn is_visible(hwnd: isize) -> bool {
-    unsafe { IsWindowVisible(HWND(hwnd as _)).as_bool() }
-}
-
-/// Puts a window that stays above the others back in front of them, without making it active.
-/// Windows keeps all such windows in one order, and the one raised last is in front.
-pub fn raise(hwnd: isize) {
-    unsafe {
-        let _ = SetWindowPos(HWND(hwnd as _), Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-    }
-}
-
 /// The active window belongs to another program and covers its whole screen: a game or a video
 /// in full screen. A maximized window leaves the taskbar and is not counted; the desktop is not.
 pub fn front_is_full_screen() -> bool {
@@ -143,39 +135,6 @@ pub fn front_is_mine() -> bool {
     unsafe {
         let hwnd = GetForegroundWindow();
         !hwnd.is_invalid() && owner_of(hwnd) == GetCurrentProcessId()
-    }
-}
-
-/// Where the mouse cursor is inside a visible window, in physical px from its top-left corner;
-/// `None` when the cursor is elsewhere or the window is hidden.
-pub fn cursor_in_window(hwnd: isize) -> Option<(i32, i32)> {
-    let hwnd = HWND(hwnd as _);
-    let (mut p, mut r) = (POINT::default(), RECT::default());
-    unsafe {
-        if !IsWindowVisible(hwnd).as_bool() || GetCursorPos(&mut p).is_err() || GetWindowRect(hwnd, &mut r).is_err() {
-            return None;
-        }
-    }
-    let inside = p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom;
-    inside.then_some((p.x - r.left, p.y - r.top))
-}
-
-/// Limits what of a window is drawn and takes presses to the given rectangles inside it, each
-/// `(x, y, width, height)` in physical px from its top-left corner. Presses outside them go to
-/// whatever is behind the window. The region is always explicit: handing the whole window back
-/// with a null region makes Windows repaint the newly uncovered part, which shows as a flash.
-pub fn set_region(hwnd: isize, rects: &[(i32, i32, i32, i32)]) {
-    unsafe {
-        let region = CreateRectRgn(0, 0, 0, 0);
-        for &(x, y, w, h) in rects {
-            let part = CreateRectRgn(x, y, x + w, y + h);
-            CombineRgn(Some(region), Some(region), Some(part), RGN_OR);
-            let _ = DeleteObject(part.into());
-        }
-        // The system owns the region after a call that worked; one it refused is still ours
-        if SetWindowRgn(HWND(hwnd as _), Some(region), true) == 0 {
-            let _ = DeleteObject(region.into());
-        }
     }
 }
 
@@ -630,48 +589,11 @@ pub fn minimize(hwnd: isize) {
     }
 }
 
-/// Keeps a window off the taskbar for good: a tool window gets no button, whatever the taskbar
-/// remembers. Call before the window has a region; changing the style drops it.
-pub fn tool_window(hwnd: isize) {
-    unsafe {
-        let ex = GetWindowLongPtrW(HWND(hwnd as _), GWL_EXSTYLE) as u32;
-        SetWindowLongPtrW(HWND(hwnd as _), GWL_EXSTYLE, ((ex & !WS_EX_APPWINDOW.0) | WS_EX_TOOLWINDOW.0) as isize);
-    }
-}
-
-/// Stops Windows from drawing a title bar over the capsule. A window without decorations still
-/// has one in its style, and for a window with a region Windows draws it itself, in the old
-/// plain look, whenever another window of the program becomes active (seen 2026-10-05: a white
-/// title bar with buttons beside the capsule's handle while the settings window was open). The
-/// style has to stay as it is: changing it makes the window lose its region. Call on the thread
-/// that owns the window.
-pub fn quiet_frame(hwnd: isize) {
-    unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _id: usize, _data: usize) -> LRESULT {
-        match msg {
-            WM_NCPAINT => LRESULT(0),
-            // -1 tells Windows to change the active state without repainting the frame
-            WM_NCACTIVATE => DefSubclassProc(hwnd, msg, wparam, LPARAM(-1)),
-            _ => DefSubclassProc(hwnd, msg, wparam, lparam),
-        }
-    }
-    unsafe {
-        let _ = SetWindowSubclass(HWND(hwnd as _), Some(proc), 1, 0);
-    }
-}
-
 /// A window's rectangle on the screen, `(x, y, width, height)` in physical px.
 pub fn window_rect(hwnd: isize) -> Option<(i32, i32, i32, i32)> {
     let mut r = RECT::default();
     unsafe { GetWindowRect(HWND(hwnd as _), &mut r).ok()? };
     Some((r.left, r.top, r.right - r.left, r.bottom - r.top))
-}
-
-/// Moves a window without resizing, raising or activating it. Called straight from the thread
-/// that follows the pointer, so a drag does not queue behind the main thread.
-pub fn move_window(hwnd: isize, x: i32, y: i32) {
-    unsafe {
-        let _ = SetWindowPos(HWND(hwnd as _), None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-    }
 }
 
 /// One window of one run of a program: a handle Windows may give to another window once this one

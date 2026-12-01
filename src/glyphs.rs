@@ -39,7 +39,7 @@ const GLYPHS: [(&str, &str); 33] = [
 ];
 
 /// The SVG text of a built-in icon, or `None` if there is no such name. It is drawn in
-/// `currentColor`: the page puts it inline, so it takes the ink of the theme.
+/// `currentColor`, so it takes the ink of the theme in the capsule and in the settings window.
 pub fn builtin(name: &str) -> Option<&'static str> {
     GLYPHS.iter().find(|(n, _)| *n == name).map(|(_, svg)| *svg)
 }

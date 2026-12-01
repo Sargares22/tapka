@@ -1,11 +1,15 @@
 [package]
 name = "tapka"
-version = "1.6.0"
+version = "2.0.0"
 edition = "2021"
 license = "MIT"
 authors = ["Sargares22"]
 repository = "https://github.com/Sargares22/tapka"
 description = "Touch panel for Windows 11: a capsule of big keys at the screen edge"
+
+[[test]]
+name = "golden"
+harness = false
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -27,8 +31,13 @@ native-tls = "0.2"
 windows = { version = "0.62", features = [
   "Win32_Foundation",
   "Win32_Globalization",
+  "Win32_Graphics_Direct2D",
+  "Win32_Graphics_Direct2D_Common",
+  "Win32_Graphics_DirectWrite",
   "Win32_Graphics_Dwm",
+  "Win32_Graphics_Dxgi_Common",
   "Win32_Graphics_Gdi",
+  "Win32_Media_Audio",
   "Win32_Security",
   "Win32_Storage_FileSystem",
   "Win32_Storage_Packaging_Appx",
@@ -39,14 +48,22 @@ windows = { version = "0.62", features = [
   "Win32_System_JobObjects",
   "Win32_System_LibraryLoader",
   "Win32_System_Ole",
+  "Win32_System_Performance",
   "Win32_System_Pipes",
+  "Win32_System_ProcessStatus",
   "Win32_System_Registry",
   "Win32_System_Threading",
   "Win32_System_Variant",
   "Win32_UI_Accessibility",
+  "Win32_UI_Controls",
+  "Win32_UI_HiDpi",
+  "Win32_UI_Input",
   "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Input_Pointer",
   "Win32_UI_Shell",
   "Win32_UI_Shell_Common",
   "Win32_UI_Shell_PropertiesSystem",
   "Win32_UI_WindowsAndMessaging",
 ] }
+# The points and matrices `windows` takes
+windows-numerics = "0.3"

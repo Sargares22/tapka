@@ -13,4 +13,5 @@ Icons are drawn for this project. No logos or marks of other products.
 3. `glyphs/NOTICE.md`: add a row.
 4. `README.md` and `README.ru.md`: add the name to the list of built-in icon names.
 5. Run `sh scripts/check.sh`, then `node scripts/shot.mjs` and look at the pictures in
-   `target/shots`: the icon must read at 24 px next to the others.
+   `target/shots` (the list of keys in the settings window): the icon must read at 24 px next to
+   the others.

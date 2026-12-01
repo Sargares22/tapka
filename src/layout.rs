@@ -5,8 +5,8 @@
 //! say so. At the left and right edges the capsule stands upright; at the top edge it lies flat.
 //!
 //! The window never changes size while the capsule is in use: it always includes the room where
-//! the name label appears. What is visible and takes presses is cut out of it with a window
-//! region (`strip`), so opening the label does not resize anything.
+//! the name label appears, so opening the label does not resize anything. `strip` is the part of
+//! it the capsule itself is in.
 
 /// The edge the capsule is docked to.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -80,6 +80,7 @@ pub fn keys_length(n: usize, cell: f64, length: Option<usize>) -> f64 {
 
 /// Length of the pill for `n` items and no meters when nothing limits it: the handle, the keys'
 /// part (`keys_length`, no longer than the keys), and the foot with the plus.
+#[cfg(test)]
 pub fn pill_height(n: usize, cell: f64, length: Option<usize>) -> f64 {
     GRIP + keys_length(n, cell, length).min(n as f64 * cell) + ADD + END
 }
@@ -114,8 +115,8 @@ const EPS: f64 = 1e-6;
 /// than all of them, and scroll in it with the edge of the next key fading out (`room` cuts the room
 /// so a place like that exists). Of those places the line stands at the one nearest to `divider`, the
 /// keys' part as a share of `room`; without it the meters show as many as they can, all of them when
-/// the room has a key's cell besides. The page shares the room the same way (`parts` in
-/// `ui/index.html`).
+/// the room has a key's cell besides. The capsule's core shares the room the same way (`parts` in
+/// `src/capsule/place.rs`).
 #[cfg(test)]
 pub fn parts(room: f64, n: usize, m: usize, cell: f64, divider: Option<f64>) -> (f64, f64) {
     let keys = n as f64 * cell;
@@ -180,7 +181,7 @@ pub fn tasks_length(cells: usize) -> f64 {
 /// How many cells the section has for `tasks` tasks: all of them up to `TASKS_SHOWN`, and no more than
 /// the work area has beside the rest of the pill, so that no number of tasks takes a key's or a
 /// meter's place. A screen too short for even one takes that one from the room. With more tasks than
-/// cells the last cell says how many more (`ui/index.html`).
+/// cells the last cell says how many more (`src/capsule/tasks.rs`).
 pub fn task_cells(work: (i32, i32, i32, i32), k: f64, cell: f64, n: usize, m: usize, edge: Edge, length: Option<usize>, tasks: usize) -> usize {
     if tasks == 0 {
         return 0;
@@ -203,7 +204,7 @@ fn frame(work: (i32, i32, i32, i32), k: f64, m: usize, edge: Edge, signs: bool, 
 /// (`room`), the divider, and the foot, one sign and the end grip longer while the two signs show in
 /// place of the plus (`signs`); no longer than fits in the work area. Where the divider stands does
 /// not change it. `work` is the work area `(x, y, width, height)` in physical px, `k` is physical px
-/// per CSS px. The page draws the pill this long and the window is sized for it, so neither waits
+/// per CSS px. The capsule draws the pill this long and the window is sized for it, so neither waits
 /// for the other when the signs open or close. `m` is the number of meters under the keys, `length`
 /// the cells the capsule was stretched to (`keys_length`), `tasks` the cells of tasks
 /// (`task_cells`, `tasks_length`).
@@ -287,29 +288,6 @@ pub fn folded_window(work: (i32, i32, i32, i32), k: f64, at: f64, edge: Edge) ->
     (x, start.min(wy + wh - long).max(wy), thick.min(ww), long.min(wh))
 }
 
-/// What shows and takes presses of a folded capsule's window of `size`, `(x, y, width, height)`
-/// inside the window: the pill itself. The room around it is cut away, shadow and all, so a
-/// press beside the key goes to whatever is under it.
-pub fn folded_region(size: (i32, i32), k: f64, edge: Edge) -> (i32, i32, i32, i32) {
-    pill_on_screen((0, 0, size.0, size.1), k, edge)
-}
-
-/// Where the handle window lies while the capsule is folded: over the folded pill, all of it and
-/// no more. Windows carries the folded key by it, the way it carries the capsule by its handle.
-pub fn folded_grip(work: (i32, i32, i32, i32), k: f64, at: f64, edge: Edge) -> (i32, i32, i32, i32) {
-    pill_on_screen(folded_window(work, k, at, edge), k, edge)
-}
-
-/// A press on the handle window moved it at most this far, in CSS px: a touch, not a carry.
-pub const TAP_SLACK: f64 = 8.0;
-
-/// Was a press on the handle window a touch? `carried` says that Windows began to carry the
-/// window, `moved` is the farthest it got from where it stood, in physical px. A window carried
-/// away and brought back was carried all the same.
-pub fn is_tap(carried: bool, moved: i32, k: f64) -> bool {
-    !carried || moved <= (TAP_SLACK * k).round() as i32
-}
-
 /// Where an open capsule whose window, with the two signs showing, is at `window` folds to: the
 /// cut-out whose key has its middle where the fold sign is, the last sign of the foot before the
 /// end grip. It may reach past the work area; `along_from` makes the share of it and
@@ -346,18 +324,6 @@ pub fn pill_on_screen(window: (i32, i32, i32, i32), k: f64, edge: Edge) -> (i32,
         Edge::Right => (x + w - thick, y + room, thick, h - 2 * room),
         Edge::Left => (x, y + room, thick, h - 2 * room),
         Edge::Top => (x + room, y, w - 2 * room, thick),
-    }
-}
-
-/// The handle of a capsule whose window is at `window`, as a rectangle on the screen: the start
-/// of the pill together with the empty room before it, so a finger has a full target.
-pub fn grip_on_screen(window: (i32, i32, i32, i32), k: f64, edge: Edge) -> (i32, i32, i32, i32) {
-    let (x, y, w, _) = window;
-    let (thick, long) = ((PILL * k).round() as i32, ((ROOM + GRIP) * k).round() as i32);
-    match edge {
-        Edge::Right => (x + w - thick, y, thick, long),
-        Edge::Left => (x, y, thick, long),
-        Edge::Top => (x, y, long, thick),
     }
 }
 
@@ -627,7 +593,7 @@ mod tests {
                         let what = format!("{edge:?} {work:?} k {k} along {along} cell {cell} n {n}");
                         let at_rest = window_rect_with(work, k, along, cell, n, 0, edge, false, None, 0);
                         let with_signs = window_rect_with(work, k, along, cell, n, 0, edge, true, None, 0);
-                        // The window is the pill the page draws and the room before and after it
+                        // The window is the pill the capsule draws and the room before and after it
                         assert_eq!(span(at_rest).1, ((rest + 2.0 * ROOM) * k).round() as i32, "{what}");
                         assert_eq!(span(with_signs).1, ((open + 2.0 * ROOM) * k).round() as i32, "{what}");
                         // The pill starts where the window does: with the signs it starts where it
@@ -706,7 +672,7 @@ mod tests {
                                         let window = window_rect_with(work, k, along, cell, n, m, edge, signs, length, 0);
                                         let (x, y, w, h) = window;
                                         assert!(x >= wx && y >= wy && x + w <= wx + ww && y + h <= wy + wh, "{what}: {window:?}");
-                                        // The window is the pill the page draws and the room before and after it
+                                        // The window is the pill the capsule draws and the room before and after it
                                         let pill = pill_length(work, k, cell, n, m, edge, signs, length, 0);
                                         assert_eq!(span(window), ((pill + 2.0 * ROOM) * k).round() as i32, "{what}");
                                         let (px, py, pw, _) = pill_on_screen(window, k, edge);
@@ -1035,7 +1001,7 @@ mod tests {
     }
 
     #[test]
-    fn the_handle_window_lies_over_the_folded_key_and_a_touch_is_told_from_a_carry() {
+    fn the_folded_key_stands_flush_with_its_edge_and_whole_on_the_screen() {
         // A tablet at 200 % with a taskbar on top, the three sizes of the panel
         let work = (0, 40, 2880, 1784);
         for scale in [0.8, 1.0, 1.25] {
@@ -1046,7 +1012,7 @@ mod tests {
                 for at in [0.0, 0.5, 1.0] {
                     let what = format!("{edge:?} scale {scale} at {at}");
                     let (wx, wy, ww, wh) = folded_window(work, k, at, edge);
-                    let (x, y, w, h) = folded_grip(work, k, at, edge);
+                    let (x, y, w, h) = pill_on_screen((wx, wy, ww, wh), k, edge);
                     // The whole pill, which is as long as it is thick, flush with the edge
                     assert_eq!((w, h), (side, side), "{what}");
                     assert!(x >= wx && y >= wy && x + w <= wx + ww && y + h <= wy + wh, "{what}: outside the folded window");
@@ -1056,23 +1022,12 @@ mod tests {
                         Edge::Left => assert_eq!((x, y), (work.0, wy + room), "{what}"),
                         Edge::Top => assert_eq!((x, y), (wx + room, work.1), "{what}"),
                     }
-                    // What is cut out of the folded window is that pill and no more
-                    let (rx, ry, rw, rh) = folded_region((ww, wh), k, edge);
-                    assert_eq!((wx + rx, wy + ry, rw, rh), (x, y, w, h), "{what}");
-                    // Carried to another edge and let go there, it is over the key again
+                    // Carried to another edge and let go there, it is where it was
                     let along = along_from(work, k, (wx, wy, ww, wh), edge);
-                    assert_eq!(folded_grip(work, k, along, edge), (x, y, w, h), "{what}");
+                    assert_eq!(folded_window(work, k, along, edge), (wx, wy, ww, wh), "{what}");
                 }
             }
         }
-        // A press Windows never began to carry is a touch; so is one it carried no further than
-        // the slack. Carried away and back, the farthest point counts, so that is a carry
-        assert!(is_tap(false, 0, 2.0));
-        assert!(is_tap(false, 500, 2.0));
-        assert!(is_tap(true, 0, 2.0));
-        assert!(is_tap(true, 16, 2.0));
-        assert!(!is_tap(true, 17, 2.0));
-        assert!(is_tap(true, 8, 1.0) && !is_tap(true, 9, 1.0));
     }
 
     #[test]

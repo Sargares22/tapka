@@ -1,4 +1,4 @@
-//! One test per user story, so `cargo test -- --list` reads as the list of stories. Stories checked by hand or by scripts/check-page.mjs have no test here.
+//! One test per user story, so `cargo test -- --list` reads as the list of stories. Stories of the capsule's core are held by tests/golden.rs, those of the settings window by scripts/check-settings.mjs, the rest are checked by hand: none of these has a test here.
 
 use crate::actions::{capsule_returns, hides_capsule, steps_for, Running, Snip, Step};
 use crate::config::{default_text, load_or_create, parse, reload, Action, Item, Settings};

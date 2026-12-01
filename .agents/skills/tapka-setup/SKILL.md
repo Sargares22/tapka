@@ -29,7 +29,7 @@ step: collect everything first, then ask **one** question with a short list, the
 | 3. Candidates | Start menu, running programs, taskbar progress, panels at the screen edge | `references/find.md` |
 | 4. One question | a short list: keys …, meters …; nothing else | below |
 | 5. Apply | backup, then add entries to `settings.json` | `references/settings.md` |
-| 6. Verify | log, settings file, capsule readout | `references/verify.md` |
+| 6. Verify | log, settings file, meter files | `references/verify.md` |
 | 7. Summary | at most 6 lines | below |
 
 ## Mode B: add programs
@@ -94,9 +94,9 @@ the same phrase again checks and repairs.
   place, and then Tapka lets them be.
 - **Do not start, stop or replace a running Tapka** to test something. Tapka reads the settings
   file again within a second; that is the test.
-- **Done means seen**: the log has no "skipped" line for what you added, and the capsule readout
-  shows it, or the person confirms it (`references/verify.md`). An installer that finished is not
-  done.
+- **Done means seen**: the log has no "skipped" line for what you added, and its latest line of
+  what is on the capsule names it, or the person confirms it (`references/verify.md`). An installer
+  that finished is not done.
 
 ## Common mistakes
 

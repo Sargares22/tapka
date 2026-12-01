@@ -69,7 +69,7 @@ const HINT_WIDTH: usize = 80;
 /// of the times: the meter is drawn grey while the writer has not read what it writes for longer
 /// than it allows, and the label says so and when the numbers reset. A meter of an AI limit that
 /// has never been read has no percent, only the problem that says why.
-#[derive(Clone, Debug, Default, PartialEq, serde::Serialize)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Reading {
     pub value: Option<u8>,
     pub outer: Option<u8>,
@@ -78,7 +78,6 @@ pub struct Reading {
     /// The words the label puts before the percent and before the outer ring, `5 часов` and
     /// `Неделя`; none for a file or a program.
     pub rows: Vec<String>,
-    #[serde(skip)]
     pub times: Times,
     pub stale: bool,
     /// When the percent and the outer ring reset, in words, each after its row; empty when unknown.
@@ -419,7 +418,7 @@ pub struct Values {
     generation: u64,
     values: Vec<Option<Reading>>,
     /// Grows with every change of the values, whatever the list: a copy of the values taken for a
-    /// drawing may reach the page after a newer event, and the page keeps the newer one by it.
+    /// drawing may reach the capsule after a newer event, and the capsule keeps the newer one by it.
     readings: u64,
 }
 
@@ -866,7 +865,7 @@ mod tests {
         std::fs::write(&path, "64\nupdated: 2020-01-01T00:00Z\n").unwrap();
         let old = read_files(&meters, true)[0].1.clone().unwrap();
         assert!(old.stale && old.ago.as_ref().unwrap().starts_with("обновлено ") && old.value == Some(64));
-        // Garbage, or gone: nothing, which the page draws grey with no percent
+        // Garbage, or gone: nothing, which the capsule draws grey with no percent
         std::fs::write(&path, "updated: 2026-10-21T10:00Z\nnot a number").unwrap();
         assert_eq!(read_files(&meters, false), [(0, None)]);
         let _ = std::fs::remove_file(&path);

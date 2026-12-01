@@ -5,21 +5,28 @@ The words are explained in `docs/map.md`. Read this before changing any code.
 
 ## The windows
 
-- The capsule never takes focus. A window that never takes focus gets no hover, so Rust polls
-  the cursor (`watch_cursor`) and tells the page.
-- The capsule window is larger than what shows; the rest is cut away with a window region
-  (`win::set_region`). Changing the window's style drops the region: see `win::quiet_frame`.
-- Carrying is done by Windows through the handle window in `src/grab.rs`. Only
-  `grab::set_visible` shows or hides it.
+- The capsule never takes focus. It is a window of our own on a thread of its own
+  (`src/capsule/window.rs`); the rest of the program only posts to it.
+- One thread, the host (`src/host.rs`), places and shows that window and does what the capsule asks
+  for. It waits for no thread, so what may take long or makes a window goes to a thread of its own,
+  and nothing waits for the host but the thread of a snapshot's tap (`Job::HideForSnapshot`).
+- What changes the window's size or must come in order with a placing goes through `host::job`
+  (`Job::Place(Some(event))` places first, then tells): told by `host::tell`, which goes straight to
+  the capsule, new keys or tasks would be drawn in the window of the old ones.
+- Carrying is done by the capsule's own window; where it may go and where it would dock is
+  `host::Carry`, asked on that thread, numbers only. While it is carried nothing places it and the
+  settings file is not read again: the end of the carry saves the place and draws.
+- No window of Tauri exists unless the settings or the welcome window is open, so Tauri asks to
+  exit when the last one closes; `main` refuses unless *Quit* or an update asked. A capsule window
+  destroyed from outside quits the program (`Out::Gone`): there is no other to go on with.
 - Every window that stays above the others shares one order with the capsule, and the one raised
-  last is in front. The half-second loop of `watch_settings` raises the capsule (`win::raise`) and
-  then the handle, in this order: a capsule above its handle swallows the presses on it. It raises
-  neither while a window of another program covers its whole screen, and skips the capsule while
+  last is in front. The half-second loop of `watch_settings` asks the host to raise the capsule
+  (`host::Job::Raise`). It does not while a window of another program covers its whole screen or
   one of the panel's own windows is active, so the welcome window stays above the capsule.
-- What the person asked for goes through `set_capsule_visible` in `src/main.rs`: it remembers
+- What the person asked for goes to the host (`host::Job::Visible`, `Job::Toggle`): it remembers
   the choice (`wanted`), which the tray, the keyboard rule (`tablet_only`) and the return after
   a snapshot all go by. A snapshot hides the window for a moment without touching `wanted`.
-- Geometry is in physical pixels: CSS pixels times `px_per_css`.
+- Geometry is in physical pixels.
 - Do not hold a lock across a Win32 call; `win::app_windows` skips the panel's own windows for
   the same reason.
 - A window is brought to the front by attaching to the input of the thread in front
@@ -35,17 +42,12 @@ The words are explained in `docs/map.md`. Read this before changing any code.
 
 ## The folded capsule
 
-- The commands fold and unfold through `set_fold` in `src/main.rs`; an edit of `folded` in the
+- Fold and unfold go through `set_fold` in `src/main.rs`; an edit of `folded` in the
   file is taken up when the settings are read again. Folded is kept apart from hidden
   (`wanted`) and from a snapshot in progress.
 - Before folding, the held keys are let go. If Windows refuses, the capsule stays unfolded.
-- The handle window lies over the folded key and carries it. A press that was not carried, or
-  moved no more than the slack of `layout::is_tap`, is a tap and unfolds; the page does not
-  get that press.
 - A carry of the folded key writes `edge` and `folded_at`; a carry of the capsule writes
   `edge` and `top`.
-- The folded window's region is the pill alone (`layout::folded_region`): a press beside the
-  key must reach the window under it.
 
 ## The held keys
 
@@ -55,22 +57,21 @@ The words are explained in `docs/map.md`. Read this before changing any code.
   capsule, when the program in front changes, when the capsule hides or folds, and on quit.
 - A shortcut sent while a key is held leaves that modifier down.
 
-## The page
+## Presses and drawings of the capsule
 
-- The page draws the pill as long as Rust says (`layout::pill_length`), not as long as the
-  window happens to be: the window is resized a frame later than the page is drawn, and a pill
-  tied to the window's height jumps.
+- The core draws the pill as long as the view says (`layout::pill_length`), not as long as the
+  window happens to be: the window and the view do not change in one step, and a pill tied to the
+  window's height jumps.
 - A key with less than two thirds of it clear of the fading end of the list does not fire on
   a tap; the list scrolls to show it.
-- The page takes the pill's length for each number of cells from Rust (`reach` in the view), never
+- The core takes the pill's length for each number of cells from the view (`reach`), never
   from its own sums: the peek of the next key comes and goes with the cells. The divider never
-  changes that length; the page shares the `room` Rust sends with `parts`, the same rule as
-  `layout::parts`: the two must stay one rule.
-- The signs stay while the mouse is over the pill (`overPill`), not over the window: the window is
-  wider by the label's room. A finger or a pen moves the cursor to where it touched, so the cursor
-  counts only when no finger or pen pressed since it last left (`afterTouch`); without that the signs
-  never went after a touch.
-- While the end grip is dragged the pill's start must not move: the page reads the cells from the
+  changes that length; the core shares the `room` of the view by `parts` in `src/capsule/place.rs`,
+  the same rule as `layout::parts`: the two must stay one rule.
+- The signs stay while the mouse is over the pill (`over_pill`), not over the window: the window is
+  wider by the label's room. A hover counts only when no finger or pen pressed since the pointer
+  last left (`after_touch`); without that the signs never went after a touch.
+- While the end grip is dragged the pill's start must not move: the core reads the cells from the
   pointer in window coordinates, and a window that moved under it would change them back and forth.
   So the window of a drag is placed from the start `layout::reach` gives, not from `top` with the
   pulled-back rule, and the most cells are what fits from there. A capsule pulled back against the
@@ -81,32 +82,30 @@ The words are explained in `docs/map.md`. Read this before changing any code.
   work area leaves beside the signs, it was rounded down to fewer whole keys, and opening the signs
   made the pill shorter (found 22.10.2026). Only a pill with the signs past the work area is cut,
   to its end.
-- `set_length` changes the settings in memory before the file, like `set_divider`; the page draws
-  anew itself once the call returns. It applies in turn with `reload_settings` (`APPLYING`) and
-  places the capsule from the settings as they are then: a copy taken before would undo an edge
-  set meanwhile.
-- While the signs are open the window is as long as the longest pill the end grip may reach, its
-  region the whole strip, and neither changes during a drag: grown a step at a time it lagged
-  behind the pointer, which left the window (seen 21.10.2026 with the mouse); grown on the press,
-  or its region cut anew at each step, it changed under the finger, and Windows ended the touch
-  after one step (seen 21.10.2026). So for the few seconds the signs are open the transparent rest
-  of the window takes presses meant for what is behind it. The docked panels wait meanwhile.
+- `set_length` changes the settings in memory before the file, like `set_divider`; the capsule
+  draws anew once it is told `Saved::Length`. It applies in turn with `reload_settings`
+  (`APPLYING`) and the window is placed from the settings as they are then: a copy taken before
+  would undo an edge set meanwhile.
+- While the signs are open the window is as long as the longest pill the end grip may reach, and it
+  does not change during a drag: grown a step at a time it lagged behind the pointer (seen
+  21.10.2026 with the mouse), and changed under a finger it lost the touch after one step (seen
+  21.10.2026). The docked panels wait meanwhile.
 - The end grip is the handle's 44 px strip inside the pill (`STRETCH` is `GRIP`). A target past the
   pill's end sent a finger to the panel under the capsule (seen 21.10.2026), and 18 px were missed.
-- A press taken away (`pointercancel`) ends a drag without a save; a lost capture does not while
-  the pointer's events still come, and ends it after `LOST_MS` when they stop. The log tells the
-  three apart. The capsule never
-  takes focus, so the mouse's movement may not reach the page even with a button down: the cursor
-  Rust reports (`hover`) moves the grip too, for a mouse drag only. A finger or a pen leaves the
-  cursor where it was, and with it the length wandered back to where it started (seen 21.10.2026).
-- Drawings wait while the grip is dragged; only Rust ends a drag, when what it was worked out for
-  changes (`Geometry`: the screen, the scale, the keyboard, the keys shown, the meters, the edge,
-  the place, the saved length) and tells the page (`stretch`). Rust sends `set` and `reload` for
-  other reasons in the middle of a drag; ending it on any drawing ended it on the first step.
-- A step that failed reaches the page as the event `failed`. Rust drops a late one itself, if
-  the list of items changed after the tap (`items_age`).
-
-- A task's bar between writes is timed by the file's own time (`written`), not by when the page heard
+- A press taken away (`Event::Cancel`) ends a drag without a save; a lost capture does not while
+  the pointer's events still come, and ends it after `LOST_MS` when they stop. The log tells these
+  apart from a release without a move. A hover moves the grip for a mouse drag only: a finger or a
+  pen leaves the cursor where it was, and with it the length wandered back to where it started
+  (seen 21.10.2026).
+- Drawings wait while the grip is dragged; only the host ends a drag, when what it was worked out
+  for changes (`Geometry` in `src/host.rs`: the work area, the scale, the keyboard, the keys shown,
+  the meters, the edge, the place, the saved length, the tasks) and tells the capsule
+  (`Event::Stretch`). `Set` and `Reload` come for other reasons in the middle of a drag; ending it
+  on any drawing ended it on the first step.
+- A step that failed reaches the capsule as `Event::Failed`, through the host, after the capsule's
+  return from a snapshot. `run_steps` drops a late one itself, if the list of items changed after
+  the tap (`items_age`).
+- A task's bar between writes is timed by the file's own time (`written`), not by when the capsule heard
   of the percent: the folder is read twice a second, and that half second on a ten-second step made the
   speed jump. A write that leaves the percent as it was adds no point: a writer that writes its status
   every two seconds and its percent every ten would make the usual step two seconds, and the bar stand.
@@ -152,7 +151,7 @@ The words are explained in `docs/map.md`. Read this before changing any code.
   written. A drop counts its place among the meters the panel uses and the list takes the very move
   `config::with_moved` makes, so a broken meter in between stands where the file has it.
 - One sign-in per group of services at a time (`SIGNING` in `src/limits.rs`): a second call while
-  the first program still runs starts nothing and the page says "Вход уже открыт". *Check again* is
+  the first program still runs starts nothing and says "Вход уже открыт". *Check again* is
   a flag (`ASK`) the thread takes at its next round, not a time: a run of Antigravity's command may
   last 70 s.
 - A reading of an AI limit is asked every five minutes, so it stays fresh 12 minutes: with the
@@ -177,7 +176,7 @@ The words are explained in `docs/map.md`. Read this before changing any code.
   the rims together: never a program's windows or titles for a rim.
 - A rim goes by the item's target, not its place: the list may change between a read and the
   drawing. `rims` is kept by target; the event names the places of the list as it was then, with
-  its `items_age`, and the page drops an event whose age is not the one of the list it drew. A new
+  its `items_age`, and the capsule drops one whose age is not the one of the list it drew. A new
   list is told even with the same percents. `items_age` grows with the settings held, so a reader
   never takes a new age with the old items, or the other way round. A key with a meter of its own keeps the
   meter's ring and never gets a rim.
@@ -188,7 +187,7 @@ The words are explained in `docs/map.md`. Read this before changing any code.
   `45/100` and `step 2 of 5: 40 %` are one percent and no ring (`meters::file_reading`). A first line
   without a percent is no value, and its hint is dropped with it.
 - The values of a meter, its ring and its hint come as one `meters::Reading`: a changed hint with
-  the same percent is news to the page too (`Values::publish` compares them whole).
+  the same percent is news to the capsule too (`Values::publish` compares them whole).
 - A meter's program is its full path, never its file name: two programs of one name in different
   folders are two programs, for the taskbar, the windows, the ring and a tap alike
   (`meters::taskbar_names`, `meters::window_of`, `meters::same_program`). The taskbar writes a
@@ -201,7 +200,7 @@ The words are explained in `docs/map.md`. Read this before changing any code.
 - COM is started on a thread by `win::Com`, which ends it when dropped: made before the COM objects
   of its scope (the last field of `meters::Reader`), so it ends after them.
 - The pill is as long as its keys and meters need, up to `layout::room_for` (`layout::room`): every
-  place that sizes the capsule window passes the number of meters, or the page draws a pill of
+  place that sizes the capsule window passes the number of meters, or the capsule draws a pill of
   another length than its window. The divider is not part of the length: when a pulled line made the
   pill shorter or longer, the window lagged behind it and cut the keys at its end (found 21.10.2026);
   now the line only moves the border inside a room of one length, and the window never changes for it.
@@ -221,25 +220,23 @@ The words are explained in `docs/map.md`. Read this before changing any code.
   more cells would draw the same pill, and the drag would save a length nobody saw.
 - The values in `meter_values` go by the meter's place in the list. When the list changes,
   `reload_settings` starts a new generation with the settings held; a read of an older one is
-  dropped (`meters::Values::publish`), and the values are told to the page under their lock, so
-  the two readers' news arrive in order. `get_view` copies the settings and the values under both
-  locks, and the event `meters` carries its generation: the page drops values of another
+  dropped (`meters::Values::publish`). `capsule_view` copies the settings and the values under both
+  locks, and `Event::Meters` carries its generation: the capsule drops values of another
   generation than the list it drew. The new generation keeps what was read for each meter still on
   the list, at its new place (`meters::Values::renew`): a meter carried to another place does not
   go grey until the next read, and no value lands on the meter that took its old place.
-- A drawing of the capsule waits while the divider is pulled and comes after Rust has the new
-  place; otherwise it puts the divider back where it was. It waits too while a meter is pressed
-  or carried (a carried meter stays where it was put until the reload after `move_meter`). The
+- A drawing of the capsule waits while the divider is pulled and comes after the new place is
+  saved; otherwise it puts the divider back where it was. It waits too while a meter is pressed
+  or carried (a carried meter stays where it was put until the drawing after `move_meter`). The
   file may change meanwhile, so `move_item` and `move_meter` send the entry as it was drawn with its
-  places, and Rust moves nothing when the file has another there (`config::entry_at`).
-  While a meter is pressed the cursor Rust reports does not touch its label (`hover`), and a finger
-  that moves closes the label only once the meters really scrolled:
-  `open_meter` goes by the meter's place, and the page sends the meter's name and program with it,
-  which Rust checks before it opens anything.
+  places, and nothing moves when the file has another there (`config::entry_at`).
+  While a meter is pressed a hover does not touch its label, and a finger that moves closes the
+  label only once the meters really scrolled. `open_meter` goes by the meter's place, and the
+  capsule sends the meter's name and program with it, which are checked before anything opens.
 - `set_divider` changes the settings in memory before it writes the file, so reading the file
   back finds nothing new and does not redraw the capsule under the finger. A write that failed
-  puts the memory back and only logs: the capsule shows the line where the finger left it.
-- Each part keeps a key's cell or one whole meter (`layout::parts`, `parts` in `ui/index.html`), when the line
+  puts the memory back and logs, and the drawing that follows shows the line where it was.
+- Each part keeps a key's cell or one whole meter (`layout::parts`, `parts` in `src/capsule/place.rs`), when the line
   is pulled, when the place comes from the file and when the list changes; the share in the file
   stays as it was, so a larger screen gets it back.
 - A time without an offset in a meter's file is the local time of this machine (`meters::moment`); with
@@ -247,14 +244,14 @@ The words are explained in `docs/map.md`. Read this before changing any code.
   written: a writer that rewrites the same numbers keeps it fresh, which is what it says. A file
   missing or without a number is no value (grey, a dash), never 0 %; a reset past due changes the
   words only, never the percent.
-- A copy of the values for a drawing (`get_view`) may reach the page after a newer event `meters`,
-  and a read that changed nothing sends no event to put it right: a fresh meter stayed grey. Both
-  carry `readings`, the count of changes `meters::Values` keeps, which only grows, and the page keeps
-  the newest it has seen.
-- The words about time are made in Rust (`meters::dated`) each round, in the language of the
-  settings, and come as any changed value: the page has no clock of its own for them. Every word of
-  a meter's label is Rust's or the user's, so the label never mixes languages; the page only lays
-  them out. A label as long as an AI limit's in Russian, `Неделя 100 % сброс пн 2 ноя, 10:59`,
+- A copy of the values for a drawing (`capsule_view`) may reach the capsule after a newer
+  `Event::Meters`, which a reader's thread sends past the host, and a read that changed nothing
+  sends no event to put it right: a fresh meter stayed grey. Both carry `readings`, the count of
+  changes `meters::Values` keeps, which only grows, and the capsule keeps the newest it has seen.
+- The words about time are made by the readers (`meters::dated`) each round, in the language of the
+  settings, and come as any changed value: the core has no clock for them. Every word of a meter's
+  label is the program's or the user's, so the label never mixes languages; the core only lays them
+  out. A label as long as an AI limit's in Russian, `Неделя 100 % сброс пн 2 ноя, 10:59`,
   fills the 260 px the window leaves it: a longer row or a larger font gets cut at the screen edge.
 - A meter's square stands at the top of its cell, not in its middle: the second outline reaches
   2.5 px past the square, and centred with the percent under it, it would run past the cell into
@@ -268,7 +265,7 @@ The words are explained in `docs/map.md`. Read this before changing any code.
 - The section adds to the pill and takes nothing from the room the keys and the meters share, unless
   the screen is too short for one cell of it (`layout::task_cells`): any number of tasks must leave the
   keys and the meters where they are. Every place that sizes the capsule passes the number of cells
-  (`task_count`, `Carry`, `Geometry`), not of tasks, or the page draws a pill of another length than its
+  (`task_count`, `Carry`, `Geometry`), not of tasks, or the capsule draws a pill of another length than its
   window. The section does not scroll: the last cell says how many more, and its label lists them. The section stands before the foot: the arrow's place counts from
   the window's end (`layout::fold_spot`) and the keys do not move when a task comes, unless the
   capsule has to be pulled back from the end of the work area.
@@ -282,12 +279,10 @@ The words are explained in `docs/map.md`. Read this before changing any code.
   hung, and a time in the future would never go stale.
 - Stale tasks leave by themselves after an hour (`GONE_SECONDS`), or a writer that died would keep the
   section open for good. The panel does not delete the file: it writes nothing in that folder.
-- A drawing replaces the keys, which drops how far the list was scrolled, so the event `tasks` puts it
-  back after a drawing: a task that comes must not move the keys under the eye.
-
-- A flat capsule's window has room for 96 px under the strip, so a task's label there is cut by lines
-  (`#card.of-task`), and it is as wide as its words: placed by its middle near the window's far end, it
-  was squeezed to a few letters (seen 31.10.2026 on a screenshot of the real panel, no test saw it).
+- A drawing replaces the keys, which drops how far the list was scrolled, so a new number of cells puts
+  it back after the drawing (`redraw_kept`): a task that comes must not move the keys under the eye.
+- A flat capsule's window has room for 96 px under the strip (`layout::CARD_ROOM_TOP`), so a task's
+  label there is cut by lines (`src/capsule/label.rs`).
 
 ## The welcome
 
@@ -298,8 +293,8 @@ The words are explained in `docs/map.md`. Read this before changing any code.
   `end_welcome` reads the file first and writes nothing when the flag is there, so a close does not
   leave a new settings.json.bak each time.
 - WebView2 shows its own menu on a right click (Back, Refresh, Save as, Print), and F5, Ctrl+R and
-  Ctrl+P reload or print the page: both pages turn them off, the settings page keeps the menu in
-  text fields. A reload in the middle of the welcome card lost it.
+  Ctrl+P reload or print the page: the settings page, which the welcome window shows too, turns them
+  off and keeps the menu in text fields. A reload in the middle of the welcome card lost it.
 - The welcome window closes when its page loses the focus. Tauri makes its `Focused` events from
   WebView2's own focus, not the window's; the capsule never takes the focus, so a tap on the capsule
   does not close it. The close is asked for from a thread of its own: the event comes on the thread
@@ -326,11 +321,10 @@ The words are explained in `docs/map.md`. Read this before changing any code.
   to hold them.
 - The page asks for the programs once, when the settings come: the welcome window shows its card
   at once, without a press.
-- The tip is the keys' own label (`openCard`), so the window region lets it through by `card` and
-  the keys keep their presses. Every drawing closes the labels: `render` brings the tip back while
-  its time lasts, and hover neither closes it nor opens a key's label over it. A note or a failure
-  that comes up in its place gives it back when it goes (`closeLabel`), within the tip's own six
-  seconds; the end of the tip closes only its own words.
+- The tip is the keys' own label (`open_card`). Every drawing closes the labels: the tip comes back
+  after it while its time lasts, and hover neither closes it nor opens a key's label over it. A note
+  or a failure that comes up in its place gives it back when it goes (`close_label`), within the
+  tip's own six seconds; the end of the tip closes only its own words.
 
 ## Docking
 
@@ -361,7 +355,7 @@ The words are explained in `docs/map.md`. Read this before changing any code.
   `TopWindow::border` turns one into the other for the move.
 - Everything is in physical px. The process is per-monitor DPI aware (v2): tao sets it when the
   event loop starts, so `GetWindowRect`, `SetWindowPos` and UI Automation's rectangles of any
-  program's window are in the same pixels as the work area Tauri reports.
+  program's window are in the same pixels as the work area (`window::primary_screen`).
 - A docked window that can be seen through is placed by the part it draws, not by its rectangle:
   a panel drawn in a web page is a transparent window many times larger than its pill (one
   measured 576 x 1040 around a 112 x 548 pill), and by its rectangle it never fits under the
@@ -390,11 +384,10 @@ The words are explained in `docs/map.md`. Read this before changing any code.
   restarts; a theme or a carry does not start it again, a new window of the program, once the
   one let be is gone, does (`dock::watch_for`), because such a program puts its new window at its
   own saved place once.
-- The column hangs from the pill as it is drawn (`layout::pill_on_screen` of the capsule window as
-  it is on the screen), not from the window: the window has room for the shadow at each end of the
-  pill, and a gap measured from the window would be that much wider. So the column steps down by
-  one sign and the end grip while the signs show in the foot, and moves when the program in front brings other
-  keys.
+- The column hangs from the pill (`layout::pill_on_screen` of the capsule window as last placed,
+  `host::Host::placed`), not from the window: the window has room for the shadow at each end of the
+  pill, and a gap measured from the window would be that much wider. So the column moves when the
+  program in front brings other keys.
 - What does not fit under the capsule goes above it, never on top of a panel already placed; a
   window that fits on neither side is left where it is, which may be over a docked one: the log says
   so once (`Watch::told`), and moving the capsule makes room. The transparent rest of a window may
@@ -437,6 +430,66 @@ The words are explained in `docs/map.md`. Read this before changing any code.
 - The lines about repaired paths live in memory only. One shows from the first time a settings
   window asks for it until a new settings window is made; one that came while no window was open
   waits for the next.
+
+## The capsule's window and core
+
+- The pure part of `src/capsule` names nothing of Windows; the thin part is the window, the drawing
+  and the sound.
+- The window and the outline of where it lands live on one thread, and only its file touches them.
+  Other threads post to it and never wait for it; what the core asks for is done by one more
+  thread, in turn, and its answer comes as an event. No lock is held across a call of Windows, a
+  drawing or another thread. The screen and the scale are asked of Windows, not of a Tauri window.
+- `EnableMouseInPointer` is for the whole process and would change the settings window's mouse.
+- No state of the window is borrowed across a call that sends a message (a move, a destroy): what
+  arrives meanwhile waits in a queue (`pump` in `src/capsule/window.rs`).
+- A press on `Grip` or `Unfold` is held by the window itself: a move within 8 px is a touch, past
+  it the core is told `Carry` once. Windows must not drag the window: under a window dragged by a
+  finger Windows 11 lays a plate of its full size.
+- A finger and a pen are heard as pointer messages and answered with 0, so Windows makes no mouse
+  messages of them; those that come anyway are known by their extra info and left alone.
+- The probe (`examples/stand_parts/probe.rs`) once cost the owner thirty-four runs of dictation:
+  no press of it goes out unless the window under the point is its own process's, it stays on the
+  left half, and an opaque window of its own lies under the capsule so that a press let through
+  lands there. Keep all three.
+- A layered window lets presses through only where the drawing is fully clear: the shadow of the
+  pill and a label take presses, though the core calls a label's point `Label`.
+- The frames of a motion come from a thread that waits for the screen (`DwmFlush`) and posts one
+  frame at a time: posting without waiting would outrank the input in the queue and starve it. It
+  ends with the motion; with nothing moving and no time awaited the capsule never wakes.
+- The core's waits name absolute times. The window's clock is the time of day taken once and carried
+  on by `Instant`, taken anew on `WM_TIMECHANGE` and on waking; after a step back, waits further off
+  than any the core makes are let come at once (`Msg::Clock`).
+- A place told during a carry waits for its end (`waiting`): applied at once it was lost, and the
+  window and `at` went apart.
+- A frame the window did not take is tried once more 200 ms later and told once (`failed`); the
+  screen's frames are not asked for meanwhile.
+- `Out::Drawn` comes only to a window started with `tell_frames`, the stand's: the channel has no
+  bound and a program that does not read it would grow with every frame.
+- The record in `tests/golden` is what the capsule did while it was a web page, its oddities too.
+  Nothing can take it anew. A case that seems wrong is told to whoever leads the work; the record
+  is edited only together with a decision to change what the capsule does, never to make a case
+  pass.
+- A drawing of the capsule makes every key, meter and task anew, so what was lit, pressed or labelled
+  before it is not what stands there after, though it is in the same place. The core counts the
+  drawings (`Elem` in `src/capsule/core.rs`) and takes the lists back unscrolled.
+- The core measures texts only when it draws, never on an event: a label closed before it was drawn
+  has no size in the record.
+- The record is made at a true scale of 2 (`--force-device-scale-factor`): a scale overridden through
+  the debugger rounds presses, scrolls and drawing to px of the page instead of the screen.
+- A list of meters scrolls 1 px past its cells in the tall pill (`place::ends`), as the page's did.
+- Motions change only the picture (`motion::in_motion`): `part_at` and every effect go by the final
+  places. A task's bar with a percent takes no transition: the record has the page's with none,
+  and it goes on by the glide's steps.
+- A press on a task that loses its capture is cancelled, not let go: the label goes with it. The
+  page had no handler there; the record's generator sends such a loss as a cancel.
+- A drag of the end grip ends when the signs close under it, and a new press over a live one ends the
+  old. The page stayed stuck there, putting off every drawing, so the record has no such case.
+
+- The drawing puts what is not scaled on whole dots of the screen where a browser does: an icon's
+  corner, the line letters stand on (`on_dots` and the text in `src/capsule/draw.rs`); a line's
+  height is whole dots too, so measuring takes the screen's scale (`Painter::set_scale`).
+- Segoe UI has no weight 500: the page's browser took the semibold one.
+- A software render target and no more: a hardware one brings video memory and a driver's threads.
 
 ## The checks
 

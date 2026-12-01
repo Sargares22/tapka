@@ -36,7 +36,7 @@ struct Said {
     status: String,
     fresh: i64,
     /// How fast the percent grows, in percent a second, if the writer knows it: the bar moves by it
-    /// between writes in place of the speed the page works out from the writes it saw.
+    /// between writes in place of the speed the capsule works out from the writes it saw.
     rate: Option<f64>,
     /// When the work began, if the file says so; otherwise the file's own birth counts.
     started: Option<i64>,
@@ -133,9 +133,9 @@ fn entry(path: &Path, known: &[Entry]) -> Option<Entry> {
 }
 
 /// A task as the capsule draws it.
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Task {
-    /// The file's name: the page keeps the last percents of each task by it, for a bar that moves
+    /// The file's name: the capsule keeps the last percents of each task by it, for a bar that moves
     /// between writes.
     pub id: String,
     pub name: String,
@@ -143,7 +143,7 @@ pub struct Task {
     pub status: String,
     /// The writer's own speed, percent a second.
     pub rate: Option<f64>,
-    /// When the file was last written, milliseconds since 1970: the page times the percents by it,
+    /// When the file was last written, milliseconds since 1970: the capsule times the percents by it,
     /// not by when it heard of them, so the twice-a-second reading adds no jitter to their speed.
     pub written: u64,
     pub stale: bool,
@@ -256,8 +256,9 @@ mod tests {
         assert_eq!(during, before);
         // With nothing known it is no task yet
         assert!(scan(&dir, &[]).is_empty());
-        std::fs::write(&path, "name: Монтаж\npercent: 41\n").unwrap();
-        assert_eq!(shown(&scan(&dir, &during), now_written(&during) + 1, true)[0].percent, Some(41.0));
+        // Another size than the first write: two writes may get the same time of the file
+        std::fs::write(&path, "name: Монтаж\npercent: 100\n").unwrap();
+        assert_eq!(shown(&scan(&dir, &during), now_written(&during) + 1, true)[0].percent, Some(100.0));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
