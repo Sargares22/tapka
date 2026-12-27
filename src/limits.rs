@@ -366,7 +366,7 @@ pub fn sign_in(service: Service, russian: bool) -> Result<Option<PathBuf>, Strin
 }
 
 /// Why a read gave nothing. `Refused` is a 401 or a 403 before the service tells which it means.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 enum Failure {
     SignIn,
     Expired,
@@ -837,11 +837,17 @@ fn rollout_found(text: &str) -> Option<Found> {
 
 /// What one run of Antigravity's command tells each of its two services: the five hours and the
 /// week of its group of models, by the group's name; a run that failed fails both.
-fn read_antigravity(quota: Result<Vec<crate::agy::Lane>, String>, now: i64) -> Vec<(Service, Option<Found>, Option<Failure>)> {
+fn read_antigravity(quota: Result<Vec<crate::agy::Lane>, crate::agy::QuotaError>, now: i64) -> Vec<(Service, Option<Found>, Option<Failure>)> {
+    use crate::agy::QuotaError;
+    let quota = quota.map_err(|why| match why {
+        QuotaError::Offline => Failure::Failed("no network".into()),
+        QuotaError::SignIn => Failure::SignIn,
+        QuotaError::Failed(why) => Failure::Failed(why),
+    });
     [Service::AntigravityGemini, Service::AntigravityClaude]
         .into_iter()
         .map(|service| {
-            let found = quota.as_ref().map_err(|why| Failure::Failed(why.clone())).and_then(|lanes| {
+            let found = quota.as_ref().map_err(Clone::clone).and_then(|lanes| {
                 let mine = |lane: &&crate::agy::Lane| {
                     let group = lane.group.to_lowercase();
                     if service == Service::AntigravityGemini { group.starts_with("gemini") } else { group.contains("claude") }
@@ -875,7 +881,12 @@ mod tests {
         assert_eq!((read[1].0, claude.main, claude.outer, claude.updated), (Service::AntigravityClaude, win(40.0, 300.0, Some(200)), None, 50));
         let only_gemini = read_antigravity(Ok(vec![lane("Gemini Models", true, 1.0, 100)]), 50);
         assert!(only_gemini[0].1.is_some() && only_gemini[1].1.is_none() && matches!(only_gemini[1].2, Some(Failure::Failed(_))));
-        let failed = read_antigravity(Err("the command timed out".into()), 50);
+        use crate::agy::QuotaError;
+        let offline = read_antigravity(Err(QuotaError::Offline), 50);
+        assert!(offline.iter().all(|(_, _, f)| matches!(f, Some(Failure::Failed(why)) if why == "no network")));
+        let auth = read_antigravity(Err(QuotaError::SignIn), 50);
+        assert!(auth.iter().all(|(_, _, f)| matches!(f, Some(Failure::SignIn))));
+        let failed = read_antigravity(Err(QuotaError::Failed("the command timed out".into())), 50);
         assert!(failed.iter().all(|(_, found, failure)| found.is_none() && matches!(failure, Some(Failure::Failed(why)) if why == "the command timed out")));
         assert_eq!(Service::named(" Antigravity-Claude "), Some(Service::AntigravityClaude));
         assert_eq!(Service::named("antigravity"), None);
@@ -1122,8 +1133,17 @@ mod tests {
         eprintln!("chatgpt: {}", show(read_chatgpt_live(&agent, &home.join(".codex"))));
         let logged = newest_rollout(&home.join(".codex").join("sessions")).and_then(|p| tail(&p)).and_then(|t| rollout_found(&t));
         eprintln!("chatgpt log: {}", show(logged.ok_or(Failure::Failed("no log".into()))));
-        for (service, found, failure) in read_antigravity(crate::agy::read_quota(), chrono::Utc::now().timestamp()) {
-            eprintln!("{}: {}", service.name(), show(found.ok_or_else(|| failure.unwrap())));
+    }
+
+    #[test]
+    #[ignore]
+    fn live_antigravity_on_this_machine() {
+        let read = read_antigravity(crate::agy::read_quota(), chrono::Utc::now().timestamp());
+        for (service, found, failure) in read {
+            if service == Service::AntigravityGemini {
+                let usage = found.unwrap_or_else(|| panic!("{}", failure.unwrap().words()));
+                eprintln!("{}: {} %", service.name(), rounded(usage.main.used));
+            }
         }
     }
 }

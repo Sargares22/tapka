@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.1 (2026-12-27)
+
+- Fixed: with an Antigravity indicator in the capsule, a console window no longer flashes on the screen every five minutes.
+- Fixed: without an internet connection, reading the Antigravity limit no longer opens a sign-in page in the browser. The indicator keeps its last reading until the connection is back.
+
 ## 2.0.0 (2026-12-01)
 
 - The capsule is drawn by Tapka itself instead of a browser page. One process of about 20 MB after the start, 30 to 37 MB in use, where 1.6.0 took seven processes and about 190 MB. WebView2 runs only while the settings or the welcome window is open. Keys, indicators, tasks, looks and the settings file stay as they were.

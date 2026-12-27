@@ -157,11 +157,17 @@ The words are explained in `docs/map.md`. Read this before changing any code.
 - A reading of an AI limit is asked every five minutes, so it stays fresh 12 minutes: with the
   file's five it went grey before each read. One from Codex's log keeps the five, and a log line
   without a time is not taken: a reading of no known age would never turn grey.
-- Antigravity's command writes nothing through plain pipes: it runs in a pseudo console
-  (`agy::run`), started suspended and put in a job first, so nothing it starts slips out, and the
-  job ends before the console closes. Version 1.4.6 writes a reset as `2026-10-23 22:28 +07`, not
-  RFC 3339 as Codenotch expected (`agy::reset_time` takes both). A run can exit 1 after its own
-  30 s timeout; the last reading then stays.
+- Antigravity 1.6.1 writes quota rows through plain pipes without a `Quota:` heading.
+  `agy::run` uses `CREATE_NO_WINDOW` to prevent a console flash. Only the three standard
+  handles pass to the child. Assign it to the job before resuming it so no descendant escapes.
+  Drain both output pipes until EOF, even past the size limit.
+- Offline, a failed token refresh can make Antigravity open a browser for sign-in. Before launch,
+  `agy::read_quota` sends an HTTPS HEAD to Google's OAuth host with a two-second timeout.
+  A 2xx or 4xx reply confirms connectivity. A redirect may lead to a captive portal.
+  A sign-in prompt on either pipe ends the job immediately. Check connectivity again before
+  offering sign-in. A network failure or timeout leaves the last reading in place.
+- `agy::reset_time` accepts both RFC 3339 and the short offset used by Antigravity 1.4.6
+  (`2026-10-23 22:28 +07`).
 - Right after the panel starts, UI Automation can refuse to make a condition with E_FAIL; a moment
   later it works. `meters::Reader::new` tries five times, two seconds apart, and logs the step
   that failed. Seen on the owner's machine with the release build; a test run never hits it.

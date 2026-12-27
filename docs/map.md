@@ -77,7 +77,7 @@ settings. Rust + Tauri 2; WebView2 runs only while the settings or the welcome w
 | `src/host.rs` | The host of the capsule: one thread that does what it asks for, places and shows its window; the view, the window's place and the carry's landing, pure |
 | `src/layout.rs` | Capsule geometry, pure: where the window, the pill and the folded key go |
 | `src/limits.rs` | The meters of AI limits: Claude Code's and Codex's sign-ins, the questions to Anthropic and OpenAI, the token renewal, Codex's log of its last run, what each service last told (`limits::read`) |
-| `src/agy.rs` | Antigravity's quota: its command run hidden in a pseudo console inside a job that ends with all it started, the report read into a lane per group of models and window |
+| `src/agy.rs` | Antigravity's quota: an HTTPS check before launch, then plain pipes and `CREATE_NO_WINDOW`. A sign-in prompt ends the job immediately and triggers another network check. Each report row gives one model group and time window |
 | `src/meters.rs` | Where a docked window draws itself (`Reader::drawn`); the meters: a program's progress through UI Automation (its taskbar button, its windows' progress bars) or its window title, the number in a file; the rims of keys whose program shows taskbar progress |
 | `src/tasks.rs` | The tasks: where their folder is, a file read into what it says (`scan`), what the capsule shows at a moment, stale and gone included (`shown`) |
 | `src/dock.rs` | Docking, pure: which part of a docked window shows, where the docked panels stand under the capsule, which windows stand at its edge, when one that fights back is let be |
